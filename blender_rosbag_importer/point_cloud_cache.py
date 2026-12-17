@@ -26,6 +26,9 @@ logger = logging.getLogger(__name__)
 POINTCLOUD2_MSGTYPE = "sensor_msgs/msg/PointCloud2"
 
 
+SAMPLES_PER_SCAN = 2000  # values kept per field per scan for the colour range
+RANGE_PERCENTILES = (2.0, 98.0)  # default Field Min / Field Max
+
 @dataclass
 class CachedPointCloudTopic:
     frame_to_path: dict[int, Path]  # Blender frame number -> .npz path, sorted by frame
@@ -53,6 +56,8 @@ def cache_point_cloud_topic(bag_reader: "BagReader", topic: str, cache_dir: Path
     warned_msgtypes: set[str] = set()
     has_real_rgb = False
     field_ranges: dict[str, tuple[float, float]] = {}
+    samples: dict[str, list] = {}  # a bounded sample per field, for a robust colour range
+    rng = np.random.default_rng(0)
 
     for i, bag_msg in enumerate(bag_reader.messages(topics=[topic])):
         if bag_msg.msgtype != POINTCLOUD2_MSGTYPE:
@@ -71,11 +76,10 @@ def cache_point_cloud_topic(bag_reader: "BagReader", topic: str, cache_dir: Path
         for name, values in decoded.extra_fields.items():
             if not values.size:
                 continue
-            lo, hi = float(values.min()), float(values.max())
-            if name in field_ranges:
-                prev_lo, prev_hi = field_ranges[name]
-                lo, hi = min(lo, prev_lo), max(hi, prev_hi)
-            field_ranges[name] = (lo, hi)
+            finite = values[np.isfinite(values)]
+            if finite.size:
+                take = finite if finite.size <= SAMPLES_PER_SCAN else rng.choice(finite, SAMPLES_PER_SCAN, replace=False)
+                samples.setdefault(name, []).append(take.astype(np.float32))
 
         bpy_frame = align.frame_of(bag_msg.timestamp_ns)
         path = cache_dir / f"scan_{i:06d}.npz"
@@ -86,6 +90,13 @@ def cache_point_cloud_topic(bag_reader: "BagReader", topic: str, cache_dir: Path
             save_kwargs[f"field_{name}"] = values
         np.savez(path, **save_kwargs)
         frame_to_path[bpy_frame] = path
+
+    for name, parts in samples.items():
+        # percentiles, not min/max: a few saturated returns (e.g. intensity 255 in a cloud that is mostly 1-100)
+        # would otherwise squash every other point into one end of the colour ramp
+        values = np.concatenate(parts)
+        lo, hi = (float(v) for v in np.percentile(values, RANGE_PERCENTILES))
+        field_ranges[name] = (lo, hi) if hi > lo else (float(values.min()), float(values.max()))
 
     if len(frame_id_counts) > 1:
         logger.warning("Topic %s published under multiple frame_ids: %s", topic, frame_id_counts)

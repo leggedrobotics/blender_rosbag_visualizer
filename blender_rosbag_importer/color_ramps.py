@@ -1,4 +1,4 @@
-"""Shared Color Ramp helper: the blue -> cyan -> green -> yellow -> red rainbow used
+"""Shared Color Ramp helper: the Turbo rainbow (dark blue -> cyan -> green -> yellow -> red) used
 by both point_cloud_nodes.py (per-point scalar field coloring) and grid_map_nodes.py
 (elevation coloring), so the two features read as one visual language instead of
 each rolling a similar-but-different gradient. Approximates (not claimed
@@ -8,13 +8,18 @@ direction settings, which couldn't be verified against a live Blender session.
 """
 import bpy
 
-RAINBOW_STOPS = (
-    (0.0, (0.0, 0.0, 1.0, 1.0)),   # low -> blue
-    (0.25, (0.0, 1.0, 1.0, 1.0)),  # cyan
-    (0.5, (0.0, 1.0, 0.0, 1.0)),   # green
-    (0.75, (1.0, 1.0, 0.0, 1.0)),  # yellow
-    (1.0, (1.0, 0.0, 0.0, 1.0)),   # high -> red
-)
+def _linear(hex_srgb: str) -> tuple[float, float, float, float]:
+    """An sRGB hex colour as the scene-linear RGBA a Color Ramp element stores."""
+    c = [int(hex_srgb[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    return tuple(v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in c) + (1.0,)
+
+
+# Turbo (Google's perceptual rainbow, RViz-like but smoother): dark blue for low values through cyan, green and
+# yellow to red, with no muddy band in the middle.
+RAINBOW_STOPS = tuple((pos, _linear(hex_srgb)) for pos, hex_srgb in (
+    (0.0, "#30123b"), (0.15, "#4662d7"), (0.3, "#36aaf9"), (0.45, "#1ae4b6"), (0.6, "#72fe5e"),
+    (0.75, "#c8ef34"), (0.85, "#faba39"), (0.93, "#f66b19"), (1.0, "#7a0403"),
+))
 
 
 def build_rainbow_ramp(ramp_node: bpy.types.ShaderNodeValToRGB) -> None:

@@ -39,15 +39,13 @@ from pathlib import Path
 
 import bpy
 import numpy as np
+from bpy.app.handlers import persistent
 
 from .frame_bracket import bracket, image_user_frame_offset
 from .image_decode import compressed_image_bytes, decode_raw_image
 from .time_alignment import TimeAlignment
 
 logger = logging.getLogger(__name__)
-
-_active_handlers: list = []
-
 
 def _write_raw_frame(rgb: np.ndarray, path: Path) -> None:
     h, w = rgb.shape[:2]
@@ -65,6 +63,7 @@ def _write_raw_frame(rgb: np.ndarray, path: Path) -> None:
 class ExtractedImageSequence:
     paths: list = dataclass_field(default_factory=list)  # on-disk order == message order
     frames: list = dataclass_field(default_factory=list)  # parallel: each path's Blender frame
+    frame_id: str = ""  # the TF frame most messages are stamped in (header.frame_id)
 
 
 def extract_image_sequence(bag_reader, topic: str, output_dir: Path,
@@ -83,6 +82,7 @@ def extract_image_sequence(bag_reader, topic: str, output_dir: Path,
     is_compressed = "Compressed" in expected_msgtype
     result = ExtractedImageSequence()
     warned_msgtypes: set = set()
+    frame_ids: dict = {}
 
     for i, bag_msg in enumerate(bag_reader.messages(topics=[topic])):
         if bag_msg.msgtype != expected_msgtype:
@@ -94,6 +94,9 @@ def extract_image_sequence(bag_reader, topic: str, output_dir: Path,
         if i % stride != 0:
             continue
         bpy_frame = align.frame_of(bag_msg.timestamp_ns)
+        header = getattr(bag_msg.msg, "header", None)
+        if header is not None and header.frame_id:
+            frame_ids[header.frame_id] = frame_ids.get(header.frame_id, 0) + 1
         seq_index = len(result.paths) + 1  # 1-based, consecutive - what Blender's own
         # image-sequence file discovery expects to find on disk (see module docstring).
         if is_compressed:
@@ -111,6 +114,7 @@ def extract_image_sequence(bag_reader, topic: str, output_dir: Path,
         result.paths.append(path)
         result.frames.append(bpy_frame)
 
+    result.frame_id = max(frame_ids, key=frame_ids.get) if frame_ids else ""
     return result
 
 
@@ -141,33 +145,53 @@ def create_image_empty(image: bpy.types.Image, sequence: ExtractedImageSequence,
     empty.empty_display_size = display_size
     empty.data = image
     empty.image_user.frame_start = 1
-    empty.image_user.frame_duration = len(sequence.paths)
+    # Blender clamps the scene frame to frame_duration BEFORE adding frame_offset, so a duration of len(paths)
+    # froze the mapping once the scene ran past that many frames (images lagged the rest of the scene). The offset
+    # alone picks the file, so the duration only has to cover every scene frame the sequence is shown at.
+    empty.image_user.frame_duration = max(len(sequence.paths), max(sequence.frames, default=0) + 1, bpy.context.scene.frame_end + 1)
     empty.image_user.use_auto_refresh = True
     collection.objects.link(empty)
+    if sequence.paths:  # what the Video Sequencer layout (sequencer.py) rebuilds the feed from
+        empty["rosbag_frames"] = [int(f) for f in sequence.frames]
+        empty["rosbag_files"] = str(Path(sequence.paths[0]).parent)
 
-    frames = sequence.frames
-
-    def update(scene: bpy.types.Scene) -> None:
-        idx, _ = bracket(frames, scene.frame_current)
-        # Recomputed unconditionally every frame (not just when idx changes) since
-        # image_user_frame_offset depends on scene_frame directly - unlike point
-        # clouds/grid maps there's no expensive array reload to skip here, just one
-        # int property write.
-        empty.image_user.frame_offset = image_user_frame_offset(idx, scene.frame_current)
-
-    bpy.app.handlers.frame_change_pre.append(update)
-    _active_handlers.append(update)
-    update(bpy.context.scene)  # show the right frame for the current frame right away
-
+    update_feeds(bpy.context.scene)  # show the right frame for the current frame right away
     return empty
 
 
+@persistent
+def update_feeds(scene: bpy.types.Scene) -> None:
+    """Point every feed at the file whose message most recently passed: the Image Empty, and the render window
+    (see image_planes.add_window) parented to it. One handler for all feeds, so a saved .blend keeps working when the
+    add-on is enabled again; recomputed unconditionally, since the offset depends on the scene frame directly."""
+    for empty in scene.objects:
+        frames = empty.get("rosbag_frames")
+        if frames is None or empty.type != "EMPTY":
+            continue
+        idx, _ = bracket(list(frames), scene.frame_current)
+        offset = image_user_frame_offset(idx, scene.frame_current)
+        empty.image_user.frame_offset = offset
+        for child in empty.children:
+            if "rosbag_window_of" in child:
+                for slot in child.material_slots:
+                    node = slot.material.node_tree.nodes.get("feed") if slot.material and slot.material.node_tree else None
+                    if node is not None:
+                        node.image_user.frame_offset = offset
+
+
+@persistent
+def _on_load(*_args) -> None:
+    update_feeds(bpy.context.scene)
+
+
 def register() -> None:
-    pass
+    if update_feeds not in bpy.app.handlers.frame_change_pre:
+        bpy.app.handlers.frame_change_pre.append(update_feeds)
+    if _on_load not in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.append(_on_load)
 
 
 def unregister() -> None:
-    for handler in _active_handlers:
-        if handler in bpy.app.handlers.frame_change_pre:
-            bpy.app.handlers.frame_change_pre.remove(handler)
-    _active_handlers.clear()
+    for handlers, handler in ((bpy.app.handlers.frame_change_pre, update_feeds), (bpy.app.handlers.load_post, _on_load)):
+        if handler in handlers:
+            handlers.remove(handler)

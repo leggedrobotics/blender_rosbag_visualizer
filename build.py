@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).parent
 ADDON_DIR = ROOT / "blender_rosbag_importer"
 DIST_DIR = ROOT / "dist"
-BLENDER_PYTHON = "3.11"  # Blender 4.2 - 5.x all ship 3.11
+BLENDER_PYTHONS = ("3.11", "3.13")  # Blender 4.2-5.0 ship 3.11, 5.1+ ship 3.13; wheels only load on their own version
 # blender platform name -> pip platform tags to download wheels for
 PLATFORMS = {
     "windows-x64": ["win_amd64"],
@@ -23,22 +23,22 @@ SKIP_WHEELS = ("numpy",)
 EXTRA_REQUIREMENTS = ("backports.zstd", "typing_extensions")
 
 
-def _download_wheels(pip_platforms: list[str], dest: Path) -> list[Path]:
+def _download_wheels(pip_platforms: list[str], dest: Path, python: str) -> list[Path]:
     """Download rosbags + deps as wheels for one target platform."""
     platform_args = [arg for tag in pip_platforms for arg in ("--platform", tag)]
     subprocess.run(
         [sys.executable, "-m", "pip", "download", "rosbags", *EXTRA_REQUIREMENTS, "--only-binary=:all:",
-         "--python-version", BLENDER_PYTHON, "--implementation", "cp", "-d", str(dest), *platform_args],
+         "--python-version", python, "--implementation", "cp", "-d", str(dest), *platform_args],
         check=True,
     )
     return sorted(w for w in dest.glob("*.whl") if not w.name.lower().startswith(SKIP_WHEELS))
 
 
-def _build_one(blender_platform: str, pip_platforms: list[str]) -> Path:
+def _build_one(blender_platform: str, pip_platforms: list[str], python: str) -> Path:
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp) / "addon"
         shutil.copytree(ADDON_DIR, stage, ignore=shutil.ignore_patterns("__pycache__", "vendor", "wheels"))
-        wheels = _download_wheels(pip_platforms, Path(tmp) / "dl")
+        wheels = _download_wheels(pip_platforms, Path(tmp) / "dl", python)
         (stage / "wheels").mkdir()
         for wheel in wheels:
             shutil.copy(wheel, stage / "wheels" / wheel.name)
@@ -48,14 +48,15 @@ def _build_one(blender_platform: str, pip_platforms: list[str]) -> Path:
             f.write(f'platforms = ["{blender_platform}"]\nwheels = [\n{wheel_lines}]\n')
 
         DIST_DIR.mkdir(exist_ok=True)
-        out = DIST_DIR / f"blender_rosbag_importer-{blender_platform}"
+        out = DIST_DIR / f"blender_rosbag_importer-{blender_platform}-py{python.replace('.', '')}"
         return Path(shutil.make_archive(str(out), "zip", stage))
 
 
 def main() -> None:
-    for blender_platform, pip_platforms in PLATFORMS.items():
-        print(f"[build] {blender_platform}")
-        print(f"[build]   -> {_build_one(blender_platform, pip_platforms)}")
+    for python in BLENDER_PYTHONS:
+        for blender_platform, pip_platforms in PLATFORMS.items():
+            print(f"[build] {blender_platform}, Python {python}")
+            print(f"[build]   -> {_build_one(blender_platform, pip_platforms, python)}")
 
 
 if __name__ == "__main__":

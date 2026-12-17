@@ -47,6 +47,8 @@ Smooth afterward if a smoother terrain look is preferred.
 """
 import bpy
 
+from .point_cloud_nodes import set_modifier_input
+
 from .color_ramps import build_rainbow_ramp
 
 NODE_GROUP_NAME = "ROSBag GridMap Coloring"
@@ -180,9 +182,9 @@ def ensure_grid_map_modifier(obj: bpy.types.Object, default_use_elevation: bool,
     mod = obj.modifiers.new(MODIFIER_NAME, "NODES")
     mod.node_group = tree
 
-    mod[_iface_id(tree, "Use Elevation Color")] = bool(default_use_elevation)
+    set_modifier_input(mod, _iface_id(tree, "Use Elevation Color"), bool(default_use_elevation))
     if elevation_range is not None:
         lo, hi = elevation_range
-        mod[_iface_id(tree, "Elevation Min")] = float(lo)
-        mod[_iface_id(tree, "Elevation Max")] = float(hi) if hi > lo else float(lo) + 1.0
+        set_modifier_input(mod, _iface_id(tree, "Elevation Min"), float(lo))
+        set_modifier_input(mod, _iface_id(tree, "Elevation Max"), float(hi) if hi > lo else float(lo) + 1.0)
     return mod

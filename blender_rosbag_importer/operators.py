@@ -10,7 +10,7 @@ from pathlib import Path
 import bpy
 from bpy_extras.io_utils import ImportHelper
 
-from . import (grid_map_cache, import_grid_map, import_images, import_point_clouds,
+from . import (grid_map_cache, image_planes, import_grid_map, import_images, import_point_clouds,
                materials, point_cloud_cache)
 from .bag_reader import BagReader
 from .properties import RosbagTopicEntry, default_kind_for
@@ -69,6 +69,15 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
         name="Image Stride", default=1, min=1,
         description="Import every Nth image message",
     )
+    image_distance: bpy.props.FloatProperty(
+        name="Image Distance", default=0.4, min=0.01, unit="LENGTH",
+        description="How far in front of its camera frame each image feed is shown",
+    )
+    render_feeds: bpy.props.BoolProperty(
+        name="Render Camera Feeds", default=True,
+        description="Add a textured plane in front of each camera so the feeds appear in renders (Image Empties "
+                    "only draw in the 3D viewport)",
+    )
     grid_map_stride: bpy.props.IntProperty(
         name="Grid Map Stride", default=1, min=1,
         description="Import every Nth grid map message",
@@ -83,6 +92,8 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
         col.prop(self, "point_stride")
         col.prop(self, "max_points_per_scan")
         col.prop(self, "image_stride")
+        col.prop(self, "image_distance")
+        col.prop(self, "render_feeds")
         col.prop(self, "grid_map_stride")
 
         layout.label(text="Topics:")
@@ -164,11 +175,15 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
                     empty = import_images.create_image_empty(
                         image, sequence, collection, name=f"img_{topic.name.strip('/')}",
                     )
-                    # Best-effort: parent to the TF frame matching the topic's camera,
-                    # if a frame with a matching name prefix was published.
-                    camera_frame = _guess_camera_frame(topic.name, empties)
+                    # The frame the messages are stamped in (an optical frame); else, best effort, a
+                    # published frame whose name starts like the topic's namespace.
+                    camera_frame = sequence.frame_id if sequence.frame_id in empties else _guess_camera_frame(topic.name, empties)
                     if camera_frame is not None:
-                        empty.parent = empties[camera_frame]
+                        image_planes.place_in_front(empty, empties[camera_frame], image,
+                                                    image_planes.read_intrinsics(reader, topic.name), self.image_distance)
+                    if self.render_feeds:
+                        image_planes.add_window(empty, image)
+                        import_images.update_feeds(bpy.context.scene)
                 self.report({"INFO"}, f"{topic.name}: {len(sequence.paths)} image frames (animated)")
 
         return {"FINISHED"}

@@ -93,6 +93,11 @@ started out identical.
 """
 import bpy
 
+from . import materials
+
+POINT_RADIUS = 0.015  # metres: lidar returns read as points, not blocks, at room scale
+AUTO_RANGE_SIGMAS = 2.0  # Auto Range: mean +- this many standard deviations of the shown points
+
 from .color_ramps import build_rainbow_ramp
 
 NODE_GROUP_NAME = "ROSBag PointCloud Crossfade"
@@ -130,8 +135,10 @@ def _build_node_group() -> bpy.types.GeometryNodeTree:
     tree.interface.new_socket(name="Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
     _new_input(tree, "Blend Factor", "NodeSocketFloat", default=0.0, min_value=0.0, max_value=1.0)
     _new_input(tree, "Color Field", "NodeSocketString", default="")
+    _new_input(tree, "Auto Range", "NodeSocketBool", default=True)
     _new_input(tree, "Field Min", "NodeSocketFloat", default=0.0)
     _new_input(tree, "Field Max", "NodeSocketFloat", default=1.0)
+    _new_input(tree, "Point Radius", "NodeSocketFloat", default=POINT_RADIUS, min_value=0.0)
 
     nodes = tree.nodes
     links = tree.links
@@ -215,11 +222,44 @@ def _build_node_group() -> bpy.types.GeometryNodeTree:
     attr_field.location = (-900, 280)
     links.new(group_in.outputs["Color Field"], attr_field.inputs["Name"])
 
+    # Auto Range (default): the colour range follows the points shown at this frame, mean +- 2 standard
+    # deviations clamped to their min/max, so every scan uses the whole ramp and a few saturated returns don't
+    # flatten the rest. Off: the Field Min / Field Max inputs, fixed by hand.
+    stats = nodes.new("GeometryNodeAttributeStatistic")
+    stats.data_type, stats.domain = "FLOAT", "POINT"
+    stats.location = (-650, 520)
+    links.new(delete_geo.outputs["Geometry"], stats.inputs["Geometry"])
+    links.new(attr_field.outputs[0], stats.inputs["Attribute"])
+    spread = nodes.new("ShaderNodeMath")
+    spread.operation, spread.location = "MULTIPLY", (-450, 600)
+    links.new(stats.outputs["Standard Deviation"], spread.inputs[0])
+    spread.inputs[1].default_value = AUTO_RANGE_SIGMAS
+    auto_lo, auto_hi = nodes.new("ShaderNodeMath"), nodes.new("ShaderNodeMath")
+    auto_lo.operation, auto_hi.operation = "SUBTRACT", "ADD"
+    auto_lo.location, auto_hi.location = (-300, 640), (-300, 560)
+    for node in (auto_lo, auto_hi):
+        links.new(stats.outputs["Mean"], node.inputs[0])
+        links.new(spread.outputs[0], node.inputs[1])
+    clamp_lo, clamp_hi = nodes.new("ShaderNodeMath"), nodes.new("ShaderNodeMath")
+    clamp_lo.operation, clamp_hi.operation = "MAXIMUM", "MINIMUM"
+    clamp_lo.location, clamp_hi.location = (-150, 640), (-150, 560)
+    links.new(auto_lo.outputs[0], clamp_lo.inputs[0])
+    links.new(stats.outputs["Min"], clamp_lo.inputs[1])
+    links.new(auto_hi.outputs[0], clamp_hi.inputs[0])
+    links.new(stats.outputs["Max"], clamp_hi.inputs[1])
+    range_min, range_max = nodes.new("GeometryNodeSwitch"), nodes.new("GeometryNodeSwitch")
+    for node, auto, manual, y in ((range_min, clamp_lo, "Field Min", 460), (range_max, clamp_hi, "Field Max", 400)):
+        node.input_type = "FLOAT"
+        node.location = (0, y)
+        links.new(group_in.outputs["Auto Range"], node.inputs["Switch"])
+        links.new(group_in.outputs[manual], node.inputs["False"])
+        links.new(auto.outputs[0], node.inputs["True"])
+
     map_range = nodes.new("ShaderNodeMapRange")
     map_range.location = (-650, 280)
     links.new(attr_field.outputs[0], map_range.inputs[0])  # Value
-    links.new(group_in.outputs["Field Min"], map_range.inputs[1])  # From Min
-    links.new(group_in.outputs["Field Max"], map_range.inputs[2])  # From Max
+    links.new(range_min.outputs[0], map_range.inputs[1])  # From Min
+    links.new(range_max.outputs[0], map_range.inputs[2])  # From Max
     # To Min/To Max are left at their stock defaults (0.0/1.0) and Clamp stays on,
     # so anything outside [Min, Max] just clamps to the ramp's end stops.
 
@@ -252,7 +292,17 @@ def _build_node_group() -> bpy.types.GeometryNodeTree:
     links.new(delete_geo.outputs["Geometry"], store_color.inputs["Geometry"])
     links.new(color_switch.outputs[0], store_color.inputs["Value"])
 
-    links.new(store_color.outputs["Geometry"], group_out.inputs["Geometry"])
+    # point size, then the material: a modifier's output geometry does not keep the original's material slots,
+    # so without Set Material the cloud renders in the default grey and the stored "Color" is never shaded
+    set_radius = nodes.new("GeometryNodeSetPointRadius")
+    set_radius.location = (680, -60)
+    links.new(store_color.outputs["Geometry"], set_radius.inputs["Points"])
+    links.new(group_in.outputs["Point Radius"], set_radius.inputs["Radius"])
+    set_material = nodes.new("GeometryNodeSetMaterial")
+    set_material.location = (880, -60)
+    set_material.inputs["Material"].default_value = materials.ensure_point_cloud_material()
+    links.new(set_radius.outputs["Points"], set_material.inputs["Geometry"])
+    links.new(set_material.outputs["Geometry"], group_out.inputs["Geometry"])
 
     return tree
 
@@ -288,12 +338,12 @@ def ensure_crossfade_modifier(obj: bpy.types.Object, default_color_field: str,
     mod = obj.modifiers.new(MODIFIER_NAME, "NODES")
     mod.node_group = tree
 
-    mod[_iface_id(tree, "Color Field")] = default_color_field or ""
+    set_modifier_input(mod, _iface_id(tree, "Color Field"), default_color_field or "")
     if default_field_range is not None:
         lo, hi = default_field_range
-        mod[_iface_id(tree, "Field Min")] = float(lo)
-        mod[_iface_id(tree, "Field Max")] = float(hi) if hi > lo else float(lo) + 1.0
-    mod[_iface_id(tree, "Blend Factor")] = 0.0
+        set_modifier_input(mod, _iface_id(tree, "Field Min"), float(lo))
+        set_modifier_input(mod, _iface_id(tree, "Field Max"), float(hi) if hi > lo else float(lo) + 1.0)
+    set_modifier_input(mod, _iface_id(tree, "Blend Factor"), 0.0)
     return mod
 
 
@@ -307,4 +357,14 @@ def set_blend_factor(obj: bpy.types.Object, factor: float) -> None:
     mod = obj.modifiers.get(MODIFIER_NAME)
     if mod is None:
         return
-    mod[_iface_id(mod.node_group, "Blend Factor")] = factor
+    set_modifier_input(mod, _iface_id(mod.node_group, "Blend Factor"), factor)
+
+
+def set_modifier_input(mod, identifier: str, value) -> None:
+    """Set a Geometry Nodes modifier input: ``mod[identifier]`` up to Blender 4.x, ``mod.properties.inputs.<id>.value``
+    from 5.x on (where the modifier no longer holds ID properties)."""
+    properties = getattr(mod, "properties", None)
+    if properties is not None and hasattr(properties, "inputs"):
+        getattr(properties.inputs, identifier).value = value
+    else:
+        mod[identifier] = value
