@@ -68,7 +68,9 @@ def cache_grid_map_topic(bag_reader: "BagReader", topic: str, cache_dir: Path,
             continue
 
         msg = bag_msg.msg
-        frame_id_counts[msg.header.frame_id] = frame_id_counts.get(msg.header.frame_id, 0) + 1
+        # grid_map_msgs 1.x (ROS 1) keeps the header in info; the ROS 2 type has it on the message itself
+        header = getattr(msg, "header", None) or msg.info.header
+        frame_id_counts[header.frame_id] = frame_id_counts.get(header.frame_id, 0) + 1
         decoded = decode_grid_map(msg)
         if rows == 0:
             rows, cols = decoded.rows, decoded.cols

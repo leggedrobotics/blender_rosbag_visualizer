@@ -47,6 +47,7 @@ Smooth afterward if a smoother terrain look is preferred.
 """
 import bpy
 
+from . import materials
 from .point_cloud_nodes import set_modifier_input
 
 from .color_ramps import build_rainbow_ramp
@@ -152,7 +153,13 @@ def _build_node_group() -> bpy.types.GeometryNodeTree:
     links.new(delete_geo.outputs["Geometry"], store_color.inputs["Geometry"])
     links.new(color_switch.outputs[0], store_color.inputs["Value"])
 
-    links.new(store_color.outputs["Geometry"], group_out.inputs["Geometry"])
+    # a modifier's output geometry does not keep the original's material slots (same as the point clouds), so without
+    # Set Material the stored "Color" is never shaded and the map renders white
+    set_material = nodes.new("GeometryNodeSetMaterial")
+    set_material.location = (420, -60)
+    set_material.inputs["Material"].default_value = materials.ensure_grid_map_material()
+    links.new(store_color.outputs["Geometry"], set_material.inputs["Geometry"])
+    links.new(set_material.outputs["Geometry"], group_out.inputs["Geometry"])
 
     return tree
 
