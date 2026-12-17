@@ -29,4 +29,4 @@ large bags tractable. Point cloud color source, range and point size are inputs 
 
 The inner `blender_rosbag_importer/` package is the add-on. Decoding and caching modules (`*_decode.py`, `*_cache.py`,
 `marker_geometry.py`, `tf_tree.py`, `time_alignment.py`, `frame_bracket.py`) never import `bpy`; the `import_*.py` modules build
-the Blender objects. Design notes, known limitations and how to verify in Blender are in [docs/design_notes.md](docs/design_notes.md).
+the Blender objects.
