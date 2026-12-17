@@ -30,8 +30,8 @@ if _HAS_BPY:
     _DEPENDENCIES_AVAILABLE = preferences.dependencies_available()
 
     if _DEPENDENCIES_AVAILABLE:
-        from . import import_grid_map, import_images, import_point_clouds, operators, properties, sequencer, ui_list
-        _MODULES = (properties, ui_list, import_point_clouds, import_grid_map, import_images, operators, sequencer)
+        from . import import_grid_map, import_images, import_markers, import_point_clouds, operators, properties, sequencer, ui_list
+        _MODULES = (properties, ui_list, import_point_clouds, import_grid_map, import_images, import_markers, operators, sequencer)
     else:
         _MODULES = ()
 

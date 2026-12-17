@@ -17,6 +17,11 @@ Blender add-on that imports ROS bags (ROS1 `.bag`, ROS2 `.db3`/`.mcap`, via
   animated heightfield Mesh object per topic, parented the same way and updated the
   same way (rewritten in place every frame, not one object per scan) - see "Grid map
   heightfields" below.
+- Marker topics (`visualization_msgs/Marker` and `MarkerArray`) become ONE animated mesh per topic, parented to the
+  markers' TF frame, holding every marker alive at the current message (a marker stays until it is replaced, deleted,
+  or its lifetime runs out at the next message). Drawn: cube, sphere, cylinder, cube/sphere lists (voxels), points,
+  line strips and lists, arrows (as shafts) and triangle lists, colored per marker or per point. Text and mesh-resource
+  markers are skipped with a warning. Code: `marker_geometry.py`, `marker_cache.py`, `import_markers.py`.
 - Image topics (`sensor_msgs/Image` or `CompressedImage`) are extracted to a numbered
   frame sequence on disk and loaded as a Blender image sequence on an Image Empty,
   best-effort parented to the TF frame matching the topic's name prefix. Held at
@@ -44,6 +49,8 @@ blender_rosbag_importer/          # repo root
 │   ├── point_cloud_cache.py       decode + cache a PointCloud2 topic to .npz (no bpy import)
 │   ├── grid_map_decode.py         GridMap -> numpy heightfield (no bpy import)
 │   ├── grid_map_cache.py          decode + cache a GridMap topic to .npz (no bpy import)
+│   ├── marker_geometry.py         Marker list -> polygon soup (no bpy import)
+│   ├── marker_cache.py            decode + cache a Marker/MarkerArray topic to .npz (no bpy import)
 │   ├── image_decode.py            Image/CompressedImage -> numpy/bytes (no bpy import)
 │   ├── tf_tree.py                 /tf + /tf_static -> per-frame transform time series
 │   ├── time_alignment.py          bag timestamp -> Blender frame number

@@ -10,7 +10,8 @@ from pathlib import Path
 import bpy
 from bpy_extras.io_utils import ImportHelper
 
-from . import (grid_map_cache, image_planes, import_grid_map, import_images, import_point_clouds,
+from . import (grid_map_cache, image_planes, import_grid_map, import_images, import_markers, import_point_clouds,
+               marker_cache,
                materials, point_cloud_cache)
 from .bag_reader import BagReader
 from .properties import RosbagTopicEntry, default_kind_for
@@ -165,6 +166,13 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
                     topic.name, cache, empties, collection, grid_map_material,
                 )
                 self.report({"INFO"}, f"{topic.name}: {len(cache.frame_to_path)} grid map scans (animated)")
+            elif topic.kind == "MARKER":
+                cache_dir = frames_dir / f"{topic.name.strip('/').replace('/', '_')}_cache"
+                cache = marker_cache.cache_marker_topic(reader, topic.name, cache_dir, align, stride=1)
+                if grid_map_material is None:
+                    grid_map_material = materials.ensure_grid_map_material()
+                import_markers.create_animated_markers(topic.name, cache, empties, collection, grid_map_material)
+                self.report({"INFO"}, f"{topic.name}: {len(cache.frame_to_path)} marker snapshots (animated)")
             elif topic.kind == "IMAGE":
                 out_dir = frames_dir / topic.name.strip("/").replace("/", "_")
                 sequence = import_images.extract_image_sequence(
