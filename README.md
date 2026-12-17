@@ -20,8 +20,8 @@ Blender add-on that imports ROS bags (ROS1 `.bag`, ROS2 `.db3`/`.mcap`, via
 - Marker topics (`visualization_msgs/Marker` and `MarkerArray`) become ONE animated mesh per topic, parented to the
   markers' TF frame, holding every marker alive at the current message (a marker stays until it is replaced, deleted,
   or its lifetime runs out at the next message). Drawn: cube, sphere, cylinder, cube/sphere lists (voxels), points,
-  line strips and lists, arrows (as shafts) and triangle lists, colored per marker or per point. Text and mesh-resource
-  markers are skipped with a warning. Code: `marker_geometry.py`, `marker_cache.py`, `import_markers.py`.
+  line strips and lists, arrows (shaft and head), triangle lists and text (camera-facing Text objects), colored per marker
+  or per point. Mesh-resource markers are drawn as a box of their scale, since the referenced file is not loaded. Code: `marker_geometry.py`, `marker_cache.py`, `import_markers.py`.
 - Image topics (`sensor_msgs/Image` or `CompressedImage`) are extracted to a numbered
   frame sequence on disk and loaded as a Blender image sequence on an Image Empty,
   best-effort parented to the TF frame matching the topic's name prefix. Held at

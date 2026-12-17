@@ -32,6 +32,46 @@ def _write_mesh(mesh: bpy.types.Mesh, arrays: dict) -> None:
     attr.data.foreach_set("color", colors.astype(np.float32).ravel())
 
 
+def _write_texts(texts: list, arrays: dict, parent, collection: bpy.types.Collection, scene) -> None:
+    """Shows the snapshot's text markers on a pool of Text objects that always face the scene camera."""
+    strings = [str(s) for s in arrays.get("text_str", [])]
+    for i, string in enumerate(strings):
+        if i == len(texts):
+            curve = bpy.data.curves.new(f"marker_text_{i}", "FONT")
+            curve.align_x, curve.align_y = "CENTER", "BOTTOM"
+            obj = bpy.data.objects.new(curve.name, curve)
+            if parent is not None:
+                obj.parent = parent
+            collection.objects.link(obj)
+            if scene.camera is not None:
+                con = obj.constraints.new("COPY_ROTATION")
+                con.target, con.target_space, con.owner_space = scene.camera, "WORLD", "WORLD"
+            obj.data.materials.append(_text_material())
+            texts.append(obj)
+        obj = texts[i]
+        obj.hide_viewport = obj.hide_render = False
+        obj.data.body = string
+        obj.data.size = max(float(arrays["text_size"][i]), 1e-3)
+        obj.location = tuple(float(v) for v in arrays["text_pos"][i])
+        obj.color = tuple(float(v) for v in arrays["text_color"][i])
+    for obj in texts[len(strings):]:
+        obj.hide_viewport = obj.hide_render = True
+
+
+def _text_material() -> bpy.types.Material:
+    """Emission in the object's color, so a text marker keeps its marker color."""
+    mat = bpy.data.materials.get("ROSBag Marker Text")
+    if mat is None:
+        mat = bpy.data.materials.new("ROSBag Marker Text")
+        mat.use_nodes = True
+        nodes, links = mat.node_tree.nodes, mat.node_tree.links
+        nodes.clear()
+        color, emission, out = nodes.new("ShaderNodeObjectInfo"), nodes.new("ShaderNodeEmission"), nodes.new("ShaderNodeOutputMaterial")
+        links.new(color.outputs["Color"], emission.inputs["Color"])
+        links.new(emission.outputs[0], out.inputs["Surface"])
+    return mat
+
+
 def create_animated_markers(topic: str, cache: CachedMarkerTopic, empties: dict, collection: bpy.types.Collection,
                             material: bpy.types.Material) -> bpy.types.Object | None:
     """A single Mesh object whose geometry is rewritten in place as the timeline scrubs."""
@@ -51,13 +91,16 @@ def create_animated_markers(topic: str, cache: CachedMarkerTopic, empties: dict,
     frames = sorted(cache.frame_to_path)
     paths = [cache.frame_to_path[f] for f in frames]
     state = {"last_index": -1}
+    texts: list = []
 
     def update(scene: bpy.types.Scene) -> None:
         idx, _ = bracket(frames, scene.frame_current)
         if idx == state["last_index"]:
             return
         state["last_index"] = idx
-        _write_mesh(mesh, load_cached_markers(paths[idx]))
+        arrays = load_cached_markers(paths[idx])
+        _write_mesh(mesh, arrays)
+        _write_texts(texts, arrays, parent, collection, scene)
 
     bpy.app.handlers.frame_change_pre.append(update)
     _active_handlers.append(update)

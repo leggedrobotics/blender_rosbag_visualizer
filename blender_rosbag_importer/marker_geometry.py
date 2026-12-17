@@ -1,15 +1,16 @@
 """visualization_msgs/Marker -> polygon soup (numpy, no bpy): one vertex/loop/face array set per scene snapshot.
 
 Every marker becomes plain faces with a per-vertex RGBA, so one mesh per topic can show a whole MarkerArray. Supported:
-CUBE, SPHERE, CYLINDER, CUBE_LIST, SPHERE_LIST, POINTS (small cubes), LINE_STRIP, LINE_LIST (square prisms), ARROW (a
-shaft without a head) and TRIANGLE_LIST. TEXT_VIEW_FACING and MESH_RESOURCE are not drawn.
+CUBE, SPHERE, CYLINDER, CUBE_LIST, SPHERE_LIST, POINTS (small cubes), LINE_STRIP, LINE_LIST (square prisms), ARROW (shaft
+and cone head, from a pose and scale or from two points), TRIANGLE_LIST and MESH_RESOURCE (drawn as a placeholder box, the
+referenced file is not loaded). TEXT_VIEW_FACING is not geometry: build_text() lists the strings for import_markers.py.
 """
 from dataclasses import dataclass, field
 
 import numpy as np
 
 ARROW, CUBE, SPHERE, CYLINDER, LINE_STRIP, LINE_LIST, CUBE_LIST, SPHERE_LIST, POINTS, TEXT, MESH, TRIANGLE_LIST = range(12)
-SUPPORTED = (ARROW, CUBE, SPHERE, CYLINDER, LINE_STRIP, LINE_LIST, CUBE_LIST, SPHERE_LIST, POINTS, TRIANGLE_LIST)
+SUPPORTED = (ARROW, CUBE, SPHERE, CYLINDER, LINE_STRIP, LINE_LIST, CUBE_LIST, SPHERE_LIST, POINTS, TEXT, MESH, TRIANGLE_LIST)
 
 _CUBE_V = np.array([(x, y, z) for x in (-.5, .5) for y in (-.5, .5) for z in (-.5, .5)], dtype=np.float32)  # i = 4x + 2y + z
 _CUBE_F = [(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)]
@@ -37,7 +38,16 @@ def _cylinder_template(segments: int = 8) -> tuple[np.ndarray, list]:
     return np.array(verts, dtype=np.float32), faces
 
 
+def _cone_template(segments: int = 8) -> tuple[np.ndarray, list]:
+    """A cone of base diameter 1 and height 1, base at z=0, tip at z=1."""
+    ang = np.arange(segments) * 2 * np.pi / segments
+    verts = [(.5 * np.cos(a), .5 * np.sin(a), 0.0) for a in ang] + [(0, 0, 1.0)]
+    faces = [(i, (i + 1) % segments, segments) for i in range(segments)] + [tuple(reversed(range(segments)))]
+    return np.array(verts, dtype=np.float32), faces
+
+
 _SPHERE_V, _SPHERE_F = _sphere_template()
+_CONE_V, _CONE_F = _cone_template()
 _CYL_V, _CYL_F = _cylinder_template()
 
 
@@ -140,11 +150,25 @@ def build_soup(markers: list[dict]) -> dict:
             colors = _point_colors(m, len(points))
             _instances(soup, _CUBE_V, _CUBE_F, prisms, colors[:len(p0)])
         elif kind == ARROW:
-            if len(points) >= 2:
+            if len(points) >= 2:  # start and end point: scale = shaft diameter, head diameter, head length
                 p0, p1 = place(points[:1]), place(points[1:2])
-            else:
+                shaft, head_d, head_len = scale[0], scale[1] or scale[0] * 2, scale[2] or scale[0] * 3
+            else:  # pose along +x: scale = length, width, height
                 p0, p1 = place(np.zeros((1, 3))), place(np.array([[scale[0], 0.0, 0.0]]))
-            _instances(soup, _CUBE_V, _CUBE_F, _segment_prisms(p0, p1, max(scale[1] if len(points) < 2 else scale[0], 1e-4)), rgba)
+                shaft, head_d, head_len = scale[1], scale[2] or scale[1] * 2, scale[0] * 0.3
+            length = float(np.linalg.norm(p1 - p0))
+            head_len = min(head_len, length * 0.9)
+            axis = (p1 - p0) / max(length, 1e-9)
+            neck = p1 - axis * head_len
+            _instances(soup, _CUBE_V, _CUBE_F, _segment_prisms(p0, neck, max(shaft, 1e-4)), rgba)
+            z = axis[0]
+            helper = np.array([1.0, 0, 0]) if abs(z[2]) > 0.9 else np.array([0, 0, 1.0])
+            x = np.cross(helper, z); x /= np.linalg.norm(x)
+            basis = np.stack([x, np.cross(z, x), z])  # rows: local x, y, z in the marker frame
+            cone = (_CONE_V * np.array([head_d, head_d, head_len])) @ basis + neck[0]
+            _instances(soup, _CONE_V, _CONE_F, cone[None], rgba)
+        elif kind == MESH:  # the mesh file is not loaded: a box of the marker's scale stands in for it
+            _instances(soup, _CUBE_V, _CUBE_F, place(_CUBE_V.astype(np.float64) * scale)[None], rgba)
         elif kind == TRIANGLE_LIST:
             n = len(points) // 3 * 3
             if n == 0:
@@ -153,3 +177,14 @@ def build_soup(markers: list[dict]) -> dict:
             colors = _point_colors(m, len(points))[:n]
             soup.add(v, colors, np.arange(n), np.full(n // 3, 3))
     return soup.arrays()
+
+
+def build_text(markers: list[dict]) -> dict:
+    """Text markers as arrays: positions (n, 3) in the markers' frame, heights, colors and the strings."""
+    texts = [m for m in markers if m["type"] == TEXT and m["text"]]
+    return {
+        "text_pos": np.array([m["position"] for m in texts], dtype=np.float32).reshape(-1, 3),
+        "text_size": np.array([m["scale"][2] for m in texts], dtype=np.float32),
+        "text_color": np.array([m["color"] for m in texts], dtype=np.float32).reshape(-1, 4),
+        "text_str": np.array([m["text"] for m in texts], dtype=str),
+    }

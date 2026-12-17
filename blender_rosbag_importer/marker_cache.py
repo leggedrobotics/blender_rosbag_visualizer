@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .marker_geometry import SUPPORTED, build_soup
+from .marker_geometry import SUPPORTED, build_soup, build_text
 from .time_alignment import TimeAlignment
 
 if TYPE_CHECKING:
@@ -37,6 +37,7 @@ def _decode_marker(msg) -> dict:
         "position": (pose.position.x, pose.position.y, pose.position.z),
         "orientation": (pose.orientation.x, pose.orientation.y, pose.orientation.z, pose.orientation.w),
         "scale": (s.x, s.y, s.z), "color": (c.r, c.g, c.b, c.a), "points": points, "point_colors": colors, "lifetime_ns": life,
+        "text": msg.text, "mesh_resource": msg.mesh_resource,
     }
 
 
@@ -64,16 +65,21 @@ def cache_marker_topic(bag_reader: "BagReader", topic: str, cache_dir: Path, ali
                 state.clear()
             elif marker["action"] == ACTION_DELETE:
                 state.pop(marker["key"], None)
+            elif marker["type"] == 10 and "mesh" not in warned:
+                logger.warning("%s: mesh markers are drawn as a box of their scale (%s is not loaded)", topic, marker["mesh_resource"])
+                warned.add("mesh")
+                state[marker["key"]] = (marker, now + marker["lifetime_ns"] if marker["lifetime_ns"] > 0 else None)
             elif marker["type"] not in SUPPORTED:
                 if marker["type"] not in warned:
-                    logger.warning("%s: marker type %d is not drawn (text and mesh markers are skipped)", topic, marker["type"])
+                    logger.warning("%s: marker type %d is not drawn (it is skipped)", topic, marker["type"])
                     warned.add(marker["type"])
             else:
                 life = marker["lifetime_ns"]
                 state[marker["key"]] = (marker, now + life if life > 0 else None)
 
         path = cache_dir / f"markers_{i:06d}.npz"
-        np.savez(path, **build_soup([m for m, _ in state.values()]))
+        live = [m for m, _ in state.values()]
+        np.savez(path, **build_soup(live), **build_text(live))
         frame_to_path[align.frame_of(now)] = path
 
     if len(frame_ids) > 1:
