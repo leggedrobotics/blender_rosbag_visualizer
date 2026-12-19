@@ -16,14 +16,20 @@ Geometry is rewritten in place as the timeline scrubs, so long bags stay light.
 
 ## Install
 
-Blender 4.2 or newer. Build the extension zips with `python build.py` (one per platform and Python version, with
-`rosbags` bundled), drag the matching zip onto a Blender window, then use File > Import > ROS Bag. Without the bundled
-wheels, open the add-on preferences and click **Install Dependencies**.
+Blender 4.2 or newer (Windows, Linux, macOS). Download the zip for your platform from the
+[latest release](https://github.com/leggedrobotics/blender_rosbag_importer/releases/latest) and drag it onto a Blender window,
+or run `blender --command extension install-file --enable <zip>`. Then use File > Import > ROS Bag.
+The zips bundle `rosbags` for Blender's Python 3.11 and 3.13; build them yourself with `python build.py`.
 
 ## Use
 
 Pick a bag, tick the topics to import and override "Import As" per row if needed. The stride and `Max Points/Scan` options keep
 large bags tractable. Point cloud color source, range and point size are inputs of the "ROSBag Crossfade" modifier.
+
+- **Effects:** the sidebar tab ROS Bag > ROS Bag Effects adds Geometry Nodes looks to a point cloud or grid map: radar pulse,
+  ripples, radar sweep, voxels, contour lines.
+- **Robot model:** set *Robot Model* in the import dialog to a `.usd`/`.glb` file. Links are matched to the `tf_<link>` empties
+  by name, so the model follows the recorded TF. Baked textures next to the USD (`Props/materials/*_baked.jpg`) become PBR materials.
 
 ## Code
 

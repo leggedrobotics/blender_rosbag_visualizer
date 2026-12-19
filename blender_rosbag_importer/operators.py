@@ -10,7 +10,7 @@ from pathlib import Path
 import bpy
 from bpy_extras.io_utils import ImportHelper
 
-from . import (grid_map_cache, image_planes, import_grid_map, import_images, import_markers, import_point_clouds,
+from . import (grid_map_cache, image_planes, import_grid_map, import_images, import_markers, import_point_clouds, import_robot,
                marker_cache,
                materials, point_cloud_cache)
 from .bag_reader import BagReader
@@ -79,6 +79,10 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
         description="Add a textured plane in front of each camera so the feeds appear in renders (Image Empties "
                     "only draw in the 3D viewport)",
     )
+    robot_model: bpy.props.StringProperty(
+        name="Robot Model", subtype="FILE_PATH", default="",
+        description="Optional USD or glTF robot whose link names are TF frames; its meshes follow the bag's TF",
+    )
     grid_map_stride: bpy.props.IntProperty(
         name="Grid Map Stride", default=1, min=1,
         description="Import every Nth grid map message",
@@ -96,6 +100,7 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
         col.prop(self, "image_distance")
         col.prop(self, "render_feeds")
         col.prop(self, "grid_map_stride")
+        col.prop(self, "robot_model")
 
         layout.label(text="Topics:")
         if not self.topics:
@@ -136,6 +141,10 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
         tf_tree = TFTree.from_bag(reader)
         empties = import_point_clouds.create_tf_empties(tf_tree, align, collection)
         self.report({"INFO"}, f"Created {len(empties)} TF empties")
+
+        if self.robot_model:
+            followed = import_robot.attach_robot(Path(bpy.path.abspath(self.robot_model)), empties, collection)
+            self.report({"INFO"}, f"Robot model: {followed} meshes follow TF")
 
         max_points = self.max_points_per_scan or None
         frames_dir = bag_path.parent / f"{bag_path.stem}_frames"

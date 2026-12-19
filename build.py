@@ -1,4 +1,6 @@
-"""Build one drag-and-drop Blender extension zip per platform, with rosbags' wheels bundled."""
+"""Build one drag-and-drop Blender extension zip per platform, with rosbags' wheels for Python 3.11 and 3.13 bundled."""
+from __future__ import annotations
+
 import shutil
 import subprocess
 import sys
@@ -34,29 +36,30 @@ def _download_wheels(pip_platforms: list[str], dest: Path, python: str) -> list[
     return sorted(w for w in dest.glob("*.whl") if not w.name.lower().startswith(SKIP_WHEELS))
 
 
-def _build_one(blender_platform: str, pip_platforms: list[str], python: str) -> Path:
+def _build_one(blender_platform: str, pip_platforms: list[str]) -> Path:
+    """Stage the add-on with wheels for every Blender Python; Blender skips wheels that do not match its own."""
     with tempfile.TemporaryDirectory() as tmp:
         stage = Path(tmp) / "addon"
         shutil.copytree(ADDON_DIR, stage, ignore=shutil.ignore_patterns("__pycache__", "vendor", "wheels"))
-        wheels = _download_wheels(pip_platforms, Path(tmp) / "dl", python)
         (stage / "wheels").mkdir()
-        for wheel in wheels:
-            shutil.copy(wheel, stage / "wheels" / wheel.name)
+        names: dict[str, None] = {}
+        for python in BLENDER_PYTHONS:
+            for wheel in _download_wheels(pip_platforms, Path(tmp) / f"dl{python}", python):
+                shutil.copy(wheel, stage / "wheels" / wheel.name)
+                names[wheel.name] = None
 
-        wheel_lines = "".join(f'  "./wheels/{w.name}",\n' for w in wheels)
+        wheel_lines = "".join(f'  "./wheels/{name}",\n' for name in sorted(names))
         with open(stage / "blender_manifest.toml", "a") as f:
             f.write(f'platforms = ["{blender_platform}"]\nwheels = [\n{wheel_lines}]\n')
 
         DIST_DIR.mkdir(exist_ok=True)
-        out = DIST_DIR / f"blender_rosbag_importer-{blender_platform}-py{python.replace('.', '')}"
-        return Path(shutil.make_archive(str(out), "zip", stage))
+        return Path(shutil.make_archive(str(DIST_DIR / f"blender_rosbag_importer-{blender_platform}"), "zip", stage))
 
 
 def main() -> None:
-    for python in BLENDER_PYTHONS:
-        for blender_platform, pip_platforms in PLATFORMS.items():
-            print(f"[build] {blender_platform}, Python {python}")
-            print(f"[build]   -> {_build_one(blender_platform, pip_platforms, python)}")
+    for blender_platform, pip_platforms in PLATFORMS.items():
+        print(f"[build] {blender_platform}")
+        print(f"[build]   -> {_build_one(blender_platform, pip_platforms)}")
 
 
 if __name__ == "__main__":
