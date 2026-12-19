@@ -19,12 +19,13 @@ missing geometry outside the topic's recorded range - is frame_bracket.bracket()
 shared with import_grid_map.py and import_images.py.
 """
 import logging
+from pathlib import Path
 
 import bpy
 import mathutils
 import numpy as np
 
-from . import point_cloud_nodes
+from . import persist, point_cloud_nodes
 from .frame_bracket import bracket
 from .point_cloud_cache import CachedPointCloudTopic, load_cached_scan
 from .tf_tree import TFTree
@@ -144,6 +145,28 @@ def _smoothstep(t: float) -> float:
     return t * t * (3.0 - 2.0 * t)
 
 
+def _bind(obj: bpy.types.Object, record: dict) -> None:
+    """Hooks the per-frame scan update for `obj` (also used to restore it when a saved file is opened)."""
+    pc_data = obj.data
+    frames = record["frames"]
+    paths = [Path(p) for p in record["paths"]]
+    state = {"last_index": -1}
+
+    def update(scene: bpy.types.Scene) -> None:
+        idx, raw_factor = bracket(frames, scene.frame_current)
+        if idx != state["last_index"]:
+            state["last_index"] = idx
+            current = load_cached_scan(paths[idx])
+            next_scan = load_cached_scan(paths[idx + 1]) if idx + 1 < len(paths) else None
+            _apply_scan_pair(pc_data, current, next_scan, rng_seed=idx)
+
+        point_cloud_nodes.set_blend_factor(obj, _smoothstep(raw_factor))
+
+    bpy.app.handlers.frame_change_pre.append(update)
+    _active_handlers.append(update)
+    update(bpy.context.scene)  # show the right scan(s) for the current frame right away
+
+
 def create_animated_point_cloud(topic: str, cache: CachedPointCloudTopic,
                                  empties: dict[str, bpy.types.Object],
                                  collection: bpy.types.Collection,
@@ -169,8 +192,9 @@ def create_animated_point_cloud(topic: str, cache: CachedPointCloudTopic,
     # "intensity" only wins by default when there's no real RGB AND intensity was
     # actually published - preserves "real RGB wins by default" from before this
     # switch was generalized to name an arbitrary field (see point_cloud_nodes.py).
-    default_color_field = ("intensity" if not cache.has_real_rgb and "intensity" in cache.field_ranges
-                            else "")
+    default_color_field = ""
+    if not cache.has_real_rgb and cache.field_ranges:
+        default_color_field = "intensity" if "intensity" in cache.field_ranges else next(iter(cache.field_ranges))
     default_field_range = cache.field_ranges.get(default_color_field) if default_color_field else None
     point_cloud_nodes.ensure_crossfade_modifier(
         obj, default_color_field=default_color_field, default_field_range=default_field_range,
@@ -183,32 +207,21 @@ def create_animated_point_cloud(topic: str, cache: CachedPointCloudTopic,
         logger.warning("No TF empty found for %s's frame_id '%s'", topic, cache.frame_id)
 
     frames = sorted(cache.frame_to_path)
-    paths = [cache.frame_to_path[f] for f in frames]
-    state = {"last_index": -1}
-
-    def update(scene: bpy.types.Scene) -> None:
-        idx, raw_factor = bracket(frames, scene.frame_current)
-        if idx != state["last_index"]:
-            state["last_index"] = idx
-            current = load_cached_scan(paths[idx])
-            next_scan = load_cached_scan(paths[idx + 1]) if idx + 1 < len(paths) else None
-            _apply_scan_pair(pc_data, current, next_scan, rng_seed=idx)
-
-        point_cloud_nodes.set_blend_factor(obj, _smoothstep(raw_factor))
-
-    bpy.app.handlers.frame_change_pre.append(update)
-    _active_handlers.append(update)
-    update(bpy.context.scene)  # show the right scan(s) for the current frame right away
-
+    persist.store(obj, "pointcloud", frames=frames, paths=[str(cache.frame_to_path[f]) for f in frames])
+    _bind(obj, {"frames": frames, "paths": [str(cache.frame_to_path[f]) for f in frames]})
     return obj
 
 
-def register() -> None:
-    pass
-
-
-def unregister() -> None:
+def _clear() -> None:
     for handler in _active_handlers:
         if handler in bpy.app.handlers.frame_change_pre:
             bpy.app.handlers.frame_change_pre.remove(handler)
     _active_handlers.clear()
+
+
+def register() -> None:
+    persist.register_kind("pointcloud", _bind, _clear)
+
+
+def unregister() -> None:
+    _clear()

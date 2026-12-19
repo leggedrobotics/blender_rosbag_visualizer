@@ -23,12 +23,13 @@ recenters itself as it walks) is applied as this object's `location`/
 (w, x, y, z) quaternion reordering.
 """
 import logging
+from pathlib import Path
 
 import bpy
 import mathutils
 import numpy as np
 
-from . import grid_map_nodes
+from . import grid_map_nodes, persist
 from .frame_bracket import bracket
 from .grid_map_cache import CachedGridMapTopic, load_cached_grid_scan
 from .grid_map_decode import cell_center_local_xy
@@ -108,6 +109,36 @@ def _apply_grid_scan(mesh: bpy.types.Mesh, xy: tuple, arrays: dict) -> bool:
     return True
 
 
+def _bind(obj: bpy.types.Object, record: dict) -> None:
+    """Hooks the per-frame grid map update for `obj` (also used to restore it when a saved file is opened)."""
+    mesh = obj.data
+    xy = cell_center_local_xy(record["rows"], record["cols"], record["resolution"], record["length_x"], record["length_y"])
+    frames = record["frames"]
+    paths = [Path(p) for p in record["paths"]]
+    topic = obj.name
+    state = {"last_index": -1, "warned_mismatch": False}
+
+    def update(scene: bpy.types.Scene) -> None:
+        idx, _ = bracket(frames, scene.frame_current)
+        if idx == state["last_index"]:
+            return
+        state["last_index"] = idx
+        arrays = load_cached_grid_scan(paths[idx])
+        if not _apply_grid_scan(mesh, xy, arrays):
+            if not state["warned_mismatch"]:
+                logger.warning("%s: scan at frame %d has a different grid size than the topic's first scan - "
+                               "skipping until it matches again", topic, frames[idx])
+                state["warned_mismatch"] = True
+            return
+        obj.location = mathutils.Vector(tuple(arrays["position"]))
+        x, y, z, w = arrays["orientation"]
+        obj.rotation_quaternion = mathutils.Quaternion((w, x, y, z))
+
+    bpy.app.handlers.frame_change_pre.append(update)
+    _active_handlers.append(update)
+    update(bpy.context.scene)
+
+
 def create_animated_grid_map(topic: str, cache: CachedGridMapTopic,
                               empties: dict[str, bpy.types.Object],
                               collection: bpy.types.Collection,
@@ -136,43 +167,24 @@ def create_animated_grid_map(topic: str, cache: CachedGridMapTopic,
     else:
         logger.warning("No TF empty found for %s's frame_id '%s'", topic, cache.frame_id)
 
-    xy = cell_center_local_xy(cache.rows, cache.cols, cache.resolution, cache.length_x, cache.length_y)
-
     frames = sorted(cache.frame_to_path)
-    paths = [cache.frame_to_path[f] for f in frames]
-    state = {"last_index": -1, "warned_mismatch": False}
-
-    def update(scene: bpy.types.Scene) -> None:
-        idx, _ = bracket(frames, scene.frame_current)
-        if idx == state["last_index"]:
-            return
-        state["last_index"] = idx
-        arrays = load_cached_grid_scan(paths[idx])
-        ok = _apply_grid_scan(mesh, xy, arrays)
-        if not ok:
-            if not state["warned_mismatch"]:
-                logger.warning("%s: scan at frame %d has a different grid size than "
-                                "the topic's first scan - skipping until it matches again",
-                                topic, frames[idx])
-                state["warned_mismatch"] = True
-            return
-        obj.location = mathutils.Vector(tuple(arrays["position"]))
-        x, y, z, w = arrays["orientation"]
-        obj.rotation_quaternion = mathutils.Quaternion((w, x, y, z))
-
-    bpy.app.handlers.frame_change_pre.append(update)
-    _active_handlers.append(update)
-    update(bpy.context.scene)  # show the right scan for the current frame right away
-
+    record = {"frames": frames, "paths": [str(cache.frame_to_path[f]) for f in frames], "rows": cache.rows, "cols": cache.cols,
+              "resolution": cache.resolution, "length_x": cache.length_x, "length_y": cache.length_y}
+    persist.store(obj, "gridmap", **record)
+    _bind(obj, record)
     return obj
 
 
-def register() -> None:
-    pass
-
-
-def unregister() -> None:
+def _clear() -> None:
     for handler in _active_handlers:
         if handler in bpy.app.handlers.frame_change_pre:
             bpy.app.handlers.frame_change_pre.remove(handler)
     _active_handlers.clear()
+
+
+def register() -> None:
+    persist.register_kind("gridmap", _bind, _clear)
+
+
+def unregister() -> None:
+    _clear()

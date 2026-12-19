@@ -11,6 +11,8 @@ TOPIC_KIND_ITEMS = [
     ("POINTCLOUD", "Point Cloud", "Import as native Blender point cloud objects"),
     ("GRIDMAP", "Grid Map", "Import as an animated elevation-map heightfield mesh"),
     ("MARKER", "Markers", "Import visualization_msgs markers as an animated mesh"),
+    ("RANGE", "Laser Scan / Depth", "Unproject a LaserScan or depth image into an animated point cloud"),
+    ("PATH", "Trail", "Draw Odometry, Path or PoseArray as a glowing trail that grows with the timeline"),
     ("IMAGE", "Image Sequence", "Import as a Blender image sequence"),
     ("SKIP", "Skip", "Do not import this topic"),
 ]
@@ -20,6 +22,10 @@ _MSGTYPE_TO_DEFAULT_KIND = {
     "grid_map_msgs/msg/GridMap": "GRIDMAP",
     "visualization_msgs/msg/Marker": "MARKER",
     "visualization_msgs/msg/MarkerArray": "MARKER",
+    "sensor_msgs/msg/LaserScan": "RANGE",
+    "nav_msgs/msg/Odometry": "PATH",
+    "nav_msgs/msg/Path": "PATH",
+    "geometry_msgs/msg/PoseArray": "PATH",
     "sensor_msgs/msg/Image": "IMAGE",
     "sensor_msgs/msg/CompressedImage": "IMAGE",
 }
@@ -33,7 +39,9 @@ class RosbagTopicEntry(bpy.types.PropertyGroup):
     kind: bpy.props.EnumProperty(name="Import As", items=TOPIC_KIND_ITEMS, default="SKIP")
 
 
-def default_kind_for(msgtype: str) -> str:
+def default_kind_for(msgtype: str, topic: str = "") -> str:
+    if msgtype == "sensor_msgs/msg/Image" and any(word in topic.lower() for word in ("depth", "radar")):
+        return "RANGE"
     return _MSGTYPE_TO_DEFAULT_KIND.get(msgtype, "SKIP")
 
 

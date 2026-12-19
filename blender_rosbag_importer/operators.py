@@ -10,7 +10,7 @@ from pathlib import Path
 import bpy
 from bpy_extras.io_utils import ImportHelper
 
-from . import (grid_map_cache, image_planes, import_grid_map, import_images, import_markers, import_point_clouds, import_robot,
+from . import (grid_map_cache, image_planes, import_grid_map, import_images, import_markers, import_point_clouds, import_robot, range_cache, trails,
                marker_cache,
                materials, point_cloud_cache)
 from .bag_reader import BagReader
@@ -34,7 +34,7 @@ def _scan_topics(operator: "IMPORT_OT_rosbag", bag_path: Path) -> None:
         entry.name = name
         entry.msgtype = info.msgtype
         entry.count = info.count
-        entry.kind = default_kind_for(info.msgtype)
+        entry.kind = default_kind_for(info.msgtype, info.name)
         entry.selected = entry.kind != "SKIP"
 
 
@@ -70,6 +70,9 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
         name="Image Stride", default=1, min=1,
         description="Import every Nth image message",
     )
+    depth_hfov: bpy.props.FloatProperty(
+        name="Depth FOV", description="Horizontal field of view (degrees) assumed for depth images without a CameraInfo",
+        default=90.0, min=10.0, max=179.0)
     image_distance: bpy.props.FloatProperty(
         name="Image Distance", default=0.4, min=0.01, unit="LENGTH",
         description="How far in front of its camera frame each image feed is shown",
@@ -98,6 +101,7 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
         col.prop(self, "max_points_per_scan")
         col.prop(self, "image_stride")
         col.prop(self, "image_distance")
+        col.prop(self, "depth_hfov")
         col.prop(self, "render_feeds")
         col.prop(self, "grid_map_stride")
         col.prop(self, "robot_model")
@@ -175,6 +179,23 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
                     topic.name, cache, empties, collection, grid_map_material,
                 )
                 self.report({"INFO"}, f"{topic.name}: {len(cache.frame_to_path)} grid map scans (animated)")
+            elif topic.kind == "RANGE":
+                cache_dir = frames_dir / f"{topic.name.strip('/').replace('/', '_')}_cache"
+                try:
+                    cache = range_cache.cache_range_topic(reader, topic.name, cache_dir, align, stride=self.point_stride,
+                                                           default_hfov_deg=self.depth_hfov)
+                except ValueError as e:
+                    self.report({"WARNING"}, str(e))
+                    continue
+                if point_cloud_material is None:
+                    point_cloud_material = materials.ensure_point_cloud_material()
+                if cache.frame_id not in empties and f"{cache.frame_id}_link" in empties:
+                    cache.frame_id = f"{cache.frame_id}_link"  # e.g. a radar publishing in "radar" while TF has "radar_link"
+                import_point_clouds.create_animated_point_cloud(topic.name, cache, empties, collection, point_cloud_material)
+                self.report({"INFO"}, f"{topic.name}: {len(cache.frame_to_path)} range scans (animated)")
+            elif topic.kind == "PATH":
+                if trails.import_path_topic(reader, topic.name, align, empties, collection) is not None:
+                    self.report({"INFO"}, f"{topic.name}: trail added")
             elif topic.kind == "MARKER":
                 cache_dir = frames_dir / f"{topic.name.strip('/').replace('/', '_')}_cache"
                 cache = marker_cache.cache_marker_topic(reader, topic.name, cache_dir, align, stride=1)

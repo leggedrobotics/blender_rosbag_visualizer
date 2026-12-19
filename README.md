@@ -9,6 +9,8 @@ Project page with demo clips: https://rffr.leggedrobotics.com/works/blender/
 | `sensor_msgs/PointCloud2` | one point cloud per topic, colored by any per-point field (auto color range, Turbo ramp), crossfaded between scans |
 | `sensor_msgs/Image`, `CompressedImage` | image sequence on a plane in front of the camera frame (shows in renders) |
 | `grid_map_msgs/GridMap` | animated heightfield mesh, colored by elevation or a packed color layer |
+| `sensor_msgs/LaserScan`, depth `Image` | animated point cloud (depth images need a `camera_info` beside them), so every point cloud effect works on them |
+| `nav_msgs/Odometry`, `Path`, `geometry_msgs/PoseArray` | glowing trail that grows with the timeline |
 | `visualization_msgs/Marker`, `MarkerArray` | one animated mesh per topic: cubes, spheres, cylinders, voxel/sphere lists, points, lines, arrows, triangles, text (mesh files are drawn as boxes) |
 
 Everything is attached to its `header.frame_id` empty and shares one timeline, so frame N is the same bag time for every topic.
@@ -28,6 +30,8 @@ large bags tractable. Point cloud color source, range and point size are inputs 
 
 - **Effects:** the sidebar tab ROS Bag > ROS Bag Effects adds Geometry Nodes looks to a point cloud or grid map: radar pulse,
   ripples, radar sweep, voxels, contour lines.
+- **Camera looks:** the ROS Bag Camera panel colors a point cloud from a camera feed, draws the camera frustum, gives a feed a
+  scanline look, and adds a motion trail behind any TF frame.
 - **Robot model:** set *Robot Model* in the import dialog to a `.usd`/`.glb` file. Links are matched to the `tf_<link>` empties
   by name, so the model follows the recorded TF. Baked textures next to the USD (`Props/materials/*_baked.jpg`) become PBR materials.
 

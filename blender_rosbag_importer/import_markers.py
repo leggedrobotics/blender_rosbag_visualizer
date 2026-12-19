@@ -2,11 +2,13 @@
 written into that one mesh (with a per-vertex "Color") whenever the timeline passes a new message, so a whole voxel map
 or a set of lines is a single cheap object. Parented to the markers' TF frame, like point clouds and grid maps."""
 import logging
+from pathlib import Path
 
 import bpy
 import numpy as np
 
 from .frame_bracket import bracket
+from . import persist
 from .marker_cache import CachedMarkerTopic, load_cached_markers
 
 logger = logging.getLogger(__name__)
@@ -72,6 +74,31 @@ def _text_material() -> bpy.types.Material:
     return mat
 
 
+def _bind(obj: bpy.types.Object, record: dict) -> None:
+    """Hooks the per-frame marker update for `obj` (also used to restore it when a saved file is opened)."""
+    mesh, parent = obj.data, obj.parent
+    collection = obj.users_collection[0]
+    frames = record["frames"]
+    paths = [Path(p) for p in record["paths"]]
+    state = {"last_index": -1}
+    prefix = f"marker_text_{obj.name}_"
+    texts: list = sorted((o for o in bpy.data.objects if o.name.startswith("marker_text_") and o.parent == parent),
+                         key=lambda o: o.name)
+
+    def update(scene: bpy.types.Scene) -> None:
+        idx, _ = bracket(frames, scene.frame_current)
+        if idx == state["last_index"]:
+            return
+        state["last_index"] = idx
+        arrays = load_cached_markers(paths[idx])
+        _write_mesh(mesh, arrays)
+        _write_texts(texts, arrays, parent, collection, scene)
+
+    bpy.app.handlers.frame_change_pre.append(update)
+    _active_handlers.append(update)
+    update(bpy.context.scene)
+
+
 def create_animated_markers(topic: str, cache: CachedMarkerTopic, empties: dict, collection: bpy.types.Collection,
                             material: bpy.types.Material) -> bpy.types.Object | None:
     """A single Mesh object whose geometry is rewritten in place as the timeline scrubs."""
@@ -89,31 +116,22 @@ def create_animated_markers(topic: str, cache: CachedMarkerTopic, empties: dict,
         logger.warning("No TF empty found for %s's frame_id '%s'", topic, cache.frame_id)
 
     frames = sorted(cache.frame_to_path)
-    paths = [cache.frame_to_path[f] for f in frames]
-    state = {"last_index": -1}
-    texts: list = []
-
-    def update(scene: bpy.types.Scene) -> None:
-        idx, _ = bracket(frames, scene.frame_current)
-        if idx == state["last_index"]:
-            return
-        state["last_index"] = idx
-        arrays = load_cached_markers(paths[idx])
-        _write_mesh(mesh, arrays)
-        _write_texts(texts, arrays, parent, collection, scene)
-
-    bpy.app.handlers.frame_change_pre.append(update)
-    _active_handlers.append(update)
-    update(bpy.context.scene)
+    record = {"frames": frames, "paths": [str(cache.frame_to_path[f]) for f in frames]}
+    persist.store(obj, "marker", **record)
+    _bind(obj, record)
     return obj
 
 
-def register() -> None:
-    pass
-
-
-def unregister() -> None:
+def _clear() -> None:
     for handler in _active_handlers:
         if handler in bpy.app.handlers.frame_change_pre:
             bpy.app.handlers.frame_change_pre.remove(handler)
     _active_handlers.clear()
+
+
+def register() -> None:
+    persist.register_kind("marker", _bind, _clear)
+
+
+def unregister() -> None:
+    _clear()

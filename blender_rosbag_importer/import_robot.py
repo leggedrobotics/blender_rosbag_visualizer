@@ -33,6 +33,19 @@ def _material_key(name: str) -> str:
     return _NAME_SUFFIX.sub("", name).lower().replace("material_", "").replace("_baked", "")
 
 
+# Untextured USD materials keep only their auto-generated names, so a few known ones get a hand-picked look (colour,
+# roughness, metallic); everything else falls back to neutral metal. Keyed by the name's last "_" part (Unitree B2W).
+_FALLBACK_LOOKS = {
+    "033": ((0.82, 0.84, 0.86), 0.35, 0.15),  # light shell
+    "009": ((0.06, 0.06, 0.07), 0.45, 0.4),   # dark joints
+    "031": ((0.09, 0.09, 0.1), 0.4, 0.5),     # dark lower leg
+    "041": ((0.03, 0.03, 0.035), 0.5, 0.2),   # black body panels
+    "044": ((0.7, 0.72, 0.75), 0.35, 0.2),
+    "019": ((0.9, 0.9, 0.92), 0.5, 0.0),      # logo
+    "": ((0.02, 0.02, 0.02), 0.85, 0.0),      # wheel rubber
+}
+
+
 def _rebuild_material(name: str, textures: dict[str, Path], cache: dict) -> bpy.types.Material:
     key = _material_key(name)
     if key in cache:
@@ -47,9 +60,10 @@ def _rebuild_material(name: str, textures: dict[str, Path], cache: dict) -> bpy.
         bsdf.inputs["Roughness"].default_value = 0.45
         bsdf.inputs["Metallic"].default_value = 0.35 if any(m in key for m in _METALLIC) else 0.0
     else:
-        bsdf.inputs["Base Color"].default_value = (0.55, 0.57, 0.6, 1.0)
-        bsdf.inputs["Roughness"].default_value = 0.35
-        bsdf.inputs["Metallic"].default_value = 0.7
+        color, roughness, metallic = _FALLBACK_LOOKS.get(name.rsplit("_", 1)[-1], ((0.55, 0.57, 0.6), 0.35, 0.7))
+        bsdf.inputs["Base Color"].default_value = (*color, 1.0)
+        bsdf.inputs["Roughness"].default_value = roughness
+        bsdf.inputs["Metallic"].default_value = metallic
     cache[key] = mat
     return mat
 
@@ -64,13 +78,30 @@ def _is_visual(obj: bpy.types.Object) -> bool:
     return True
 
 
+_LEG_SWAP = {"FL": "LF", "FR": "RF", "RL": "LH", "RR": "LH"}
+_LEG_SWAP["RR"] = "RH"
+
+
+def _frame_names(name: str) -> list[str]:
+    """TF frame names a robot-description link may go by: the name itself, without a _link suffix, and with the
+    FL/FR/RL/RR leg prefixes and foot/wheel naming of the other common quadruped conventions."""
+    base = _NAME_SUFFIX.sub("", name)
+    names = [base, re.sub(r"_[Ll]ink$", "", base), re.sub(r"_(Link|link)$", "", base).lower()]
+    for current in list(names):
+        prefix = current[:2]
+        if prefix in _LEG_SWAP and current[2:3] == "_":
+            names += [_LEG_SWAP[prefix] + current[2:], (_LEG_SWAP[prefix] + current[2:]).replace("_foot", "_wheel")]
+    return names
+
+
 def _link_for(obj: bpy.types.Object, frames: dict):
     """The nearest ancestor of `obj` named like a TF frame, as (ancestor, tf empty), or (None, None)."""
     node = obj.parent
     while node is not None:
-        empty = frames.get(_NAME_SUFFIX.sub("", node.name))
-        if empty is not None:
-            return node, empty
+        for candidate in _frame_names(node.name):
+            empty = frames.get(candidate)
+            if empty is not None:
+                return node, empty
         node = node.parent
     return None, None
 

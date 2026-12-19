@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "blender_rosbag_importer"
-version = "0.2.0"
+version = "0.3.0"
 name = "ROS Bag Importer"
 tagline = "Import ROS bags: point clouds, TF motion, images, markers"
 maintainer = "Max Wilder-Smith <maxwildersmith@gmail.com>"
