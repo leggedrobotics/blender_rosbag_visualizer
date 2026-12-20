@@ -6,5 +6,5 @@ tagline = "Import ROS bags: point clouds, TF motion, images, markers"
 maintainer = "Max Wilder-Smith <maxwildersmith@gmail.com>"
 type = "add-on"
 blender_version_min = "4.2.0"
-license = ["SPDX:GPL-3.0-or-later"]
+license = ["SPDX:MIT"]
 # wheels = [...] and platforms = [...] are appended per-platform by build.py
