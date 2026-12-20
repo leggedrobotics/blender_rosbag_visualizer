@@ -1,5 +1,5 @@
 bl_info = {
-    "name": "ROS Bag Importer",
+    "name": "Blender ROS Bag Visualizer",
     "description": "Import point clouds, TF motion, and image sequences from ROS bags",
     "author": "Max Wilder-Smith",
     "version": (0, 1, 0),
@@ -41,7 +41,7 @@ if _HAS_BPY:
             module.register()
         if not _DEPENDENCIES_AVAILABLE:
             print("[rosbag_importer] rosbags not installed - install it from "
-                  "Edit > Preferences > Add-ons > ROS Bag Importer")
+                  "Edit > Preferences > Add-ons > Blender ROS Bag Visualizer")
 
     def unregister() -> None:
         for module in reversed(_MODULES):

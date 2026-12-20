@@ -1,4 +1,4 @@
-# Blender ROS Bag Importer
+# Blender ROS Bag Visualizer
 
 Blender add-on that imports ROS bags (ROS 1 `.bag`, ROS 2 `.db3`/`.mcap`) as animated scenes for renders and figures.
 Project page with demo clips: https://rffr.leggedrobotics.com/works/blender/
