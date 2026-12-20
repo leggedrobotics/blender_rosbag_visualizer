@@ -5,6 +5,7 @@ a per-topic checklist (populated by scanning the chosen bag on each filepath cha
 execute() runs the actual import once the user confirms.
 """
 import logging
+import time
 from pathlib import Path
 
 import bpy
@@ -43,6 +44,52 @@ def _on_filepath_update(operator: "IMPORT_OT_rosbag", context: bpy.types.Context
     path = Path(operator.filepath)
     if path.exists() and path.is_file():
         _scan_topics(operator, path)
+
+
+class _Progress:
+    """Status bar progress for a blocking import: a bar plus the current topic, redrawn a few times a second so Blender
+    does not look frozen. Does nothing without a window (scripts, background mode)."""
+
+    def __init__(self, context: bpy.types.Context) -> None:
+        self.wm, self.workspace = context.window_manager, getattr(context, "workspace", None)
+        self.enabled = not bpy.app.background
+        self.total, self.done, self.label, self.last_draw = 1, 0, "", 0.0
+
+    def start(self, total_messages: int) -> None:
+        self.total = max(1, total_messages)
+        if self.enabled:
+            self.wm.progress_begin(0, 1000)
+
+    def stage(self, label: str) -> None:
+        self.label = label
+        self._draw(force=True)
+
+    def tick(self) -> None:
+        self.done += 1
+        if self.done % 32 == 0:
+            self._draw()
+
+    def _draw(self, force: bool = False) -> None:
+        now = time.monotonic()
+        if not self.enabled or (not force and now - self.last_draw < 0.15):
+            return
+        self.last_draw = now
+        fraction = min(0.999, self.done / self.total)
+        self.wm.progress_update(int(fraction * 1000))
+        if self.workspace is not None:
+            filled = int(fraction * 20)
+            self.workspace.status_text_set(f"Importing rosbag  {chr(9608) * filled}{chr(9617) * (20 - filled)}  {fraction * 100:.0f}%   {self.label}")
+        try:
+            bpy.ops.wm.redraw_timer(type="DRAW_WIN_SWAP", iterations=1)  # lets the status bar repaint during a blocking operator
+        except RuntimeError:
+            pass
+
+    def end(self) -> None:
+        if not self.enabled:
+            return
+        self.wm.progress_end()
+        if self.workspace is not None:
+            self.workspace.status_text_set(None)
 
 
 class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
@@ -124,6 +171,13 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
                               self, "topics_active_index", rows=min(8, len(self.topics)))
 
     def execute(self, context: bpy.types.Context) -> set:
+        progress = _Progress(context)
+        try:
+            return self._execute(context, progress)
+        finally:
+            progress.end()
+
+    def _execute(self, context: bpy.types.Context, progress: "_Progress") -> set:
         bag_path = Path(self.filepath)
         if not bag_path.exists():
             self.report({"ERROR"}, f"{bag_path} does not exist")
@@ -142,6 +196,9 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
 
         reader = BagReader(bag_path)
         selected_names = [t.name for t in selected]
+        counts = {name: info.count for name, info in reader.topics().items()}
+        progress.start(sum(counts.get(n, 0) for n in selected_names + ["/tf", "/tf_static"]))
+        reader.on_message = progress.tick
         try:
             start_time_ns = reader.start_time_ns(selected_names)
         except ValueError as e:
@@ -156,14 +213,17 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
         collection = bpy.data.collections.new(bag_path.stem)
         context.scene.collection.children.link(collection)
 
+        progress.stage("TF tree")
         tf_tree = TFTree.from_bag(reader)
         empties = import_point_clouds.create_tf_empties(tf_tree, align, collection)
         self.report({"INFO"}, f"Created {len(empties)} TF empties")
 
         tf_roots = _tf_roots(tf_tree)
+        progress.stage("joint states")
         joint_caches = self._import_joint_states(selected, reader, align, empties, collection, bag_path.parent / f"{bag_path.stem}_frames", tf_roots)
 
         if self.robot_model:
+            progress.stage("robot model")
             frame_range = (context.scene.frame_start, context.scene.frame_end)
             followed = import_robot.attach_robot(Path(bpy.path.abspath(self.robot_model)), empties, collection)
             context.scene.frame_start, context.scene.frame_end = frame_range  # the USD import resets the range to its own (0 to 0)
@@ -176,6 +236,7 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
         marker_material = None
 
         for topic in selected:
+            progress.stage(topic.name)
             if topic.kind == "POINTCLOUD":
                 cache_dir = frames_dir / f"{topic.name.strip('/').replace('/', '_')}_cache"
                 cache = point_cloud_cache.cache_point_cloud_topic(

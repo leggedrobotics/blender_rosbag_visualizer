@@ -265,22 +265,7 @@ class ROSBAG_OT_add_effect(bpy.types.Operator):
         return {"FINISHED"}
 
 
-class ROSBAG_PT_effects(bpy.types.Panel):
-    bl_label = "ROS Bag Effects"
-    bl_idname = "ROSBAG_PT_effects"
-    bl_space_type, bl_region_type, bl_category = "VIEW_3D", "UI", "ROS Bag"
-
-    def draw(self, context):
-        col = self.layout.column(align=True)
-        for kind, label in EFFECTS.items():
-            row = col.row(align=True)
-            row.operator(ROSBAG_OT_add_effect.bl_idname, text=label).kind = kind
-            op = row.operator(ROSBAG_OT_add_effect.bl_idname, text="", icon="X")
-            op.kind, op.remove = kind, True
-        self.layout.label(text="Applies to the selected objects")
-
-
-CLASSES = (ROSBAG_OT_add_effect, ROSBAG_PT_effects)
+CLASSES = (ROSBAG_OT_add_effect,)
 
 
 def register() -> None:

@@ -3,3 +3,4 @@ __pycache__/
 blender_rosbag_visualizer/vendor/
 *_frames/
 dist/
+samples/demo/

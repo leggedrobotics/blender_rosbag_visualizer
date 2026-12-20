@@ -13,7 +13,7 @@
 
 **Project page:** [https://rffr.leggedrobotics.com/works/blender/](https://rffr.leggedrobotics.com/works/blender/)
 
-[Install](#install) · [Supported topics](#supported-topics) · [Use](#use) · [Code](#code)
+[Install](#install) · [Supported topics](#supported-topics) · [Use](#use) · [Samples](samples) · [Code](#code)
 
 | Poses, twists and IMU | Joint states | Occupancy grids |
 |:---:|:---:|:---:|
@@ -55,12 +55,14 @@ The zips bundle `rosbags` for Blender's Python 3.11 and 3.13; build them yoursel
 ## Use
 
 Pick a bag, tick the topics (IMU and CameraInfo topics are listed but not ticked, since bags often have several) to import and override "Import As" per row if needed. The stride and `Max Points/Scan` options keep
-large bags tractable. Point cloud color source, range and point size are inputs of the "ROSBag Crossfade" modifier.
+large bags tractable. A progress bar in the status bar shows the import while Blender is busy. Point cloud color source, range and point size are inputs of the "ROSBag Crossfade" modifier.
 
-- **Effects:** the sidebar tab ROS Bag > ROS Bag Effects adds Geometry Nodes looks to a point cloud or grid map: radar pulse,
-  ripples, radar sweep, voxels, contour lines.
-- **Camera looks:** the ROS Bag Camera panel colors a point cloud from a camera feed, draws the camera frustum, gives a feed a
-  scanline look, and adds a motion trail behind any TF frame.
+- **Effects:** Geometry Nodes looks for a point cloud or grid map (radar pulse, ripples, radar sweep, voxels, contour lines) live in
+  [`samples/`](samples), not in the UI. `blender --python samples/effects_demo.py -- RADAR_PULSE` builds a ready-to-play scene from a
+  small synthetic bag (see the file header for all five). On your own data, select an imported point cloud or grid map and run the
+  operator `rosbag.add_effect` (F3 search: Add Effect), or call `bpy.ops.rosbag.add_effect(kind="RADAR_PULSE")` from a script.
+- **Camera looks:** F3 search finds *Color Points From Camera*, *Camera Frustum*, *Scanlines Look* and *Motion Trail*: they color a
+  point cloud from a camera feed, draw the camera frustum, give a feed a scanline look, and add a trail behind any TF frame.
 - **Robot model:** set *Robot Model* in the import dialog to a `.usd`/`.glb` file. Links are matched to the `tf_<link>` empties
   by name, so the model follows the recorded TF. Baked textures next to the USD (`Props/materials/*_baked.jpg`) become PBR materials.
 

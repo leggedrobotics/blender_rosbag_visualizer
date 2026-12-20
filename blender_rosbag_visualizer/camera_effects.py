@@ -1,4 +1,4 @@
-"""Camera-based looks, added from the ROS Bag sidebar tab:
+"""Camera-based looks, run from F3 search or a script:
 
 - Camera Color: the lidar (or any point cloud) takes its color from a camera feed, by projecting every point into the
   camera image with the pinhole intrinsics; points outside the picture keep their own color.
@@ -209,20 +209,7 @@ class ROSBAG_OT_scanlines(_FeedOperator, bpy.types.Operator):
         return context.window_manager.invoke_props_dialog(self)
 
 
-class ROSBAG_PT_camera(bpy.types.Panel):
-    bl_label = "ROS Bag Camera"
-    bl_idname = "ROSBAG_PT_camera"
-    bl_space_type, bl_region_type, bl_category = "VIEW_3D", "UI", "ROS Bag"
-
-    def draw(self, context):
-        col = self.layout.column(align=True)
-        col.operator(ROSBAG_OT_camera_color.bl_idname, text="Color Points From Camera")
-        col.operator(ROSBAG_OT_frustum.bl_idname, text="Camera Frustum")
-        col.operator(ROSBAG_OT_scanlines.bl_idname, text="Scanlines Look")
-        col.operator("rosbag.add_trail", text="Motion Trail")
-
-
-CLASSES = (ROSBAG_OT_camera_color, ROSBAG_OT_frustum, ROSBAG_OT_scanlines, ROSBAG_PT_camera)
+CLASSES = (ROSBAG_OT_camera_color, ROSBAG_OT_frustum, ROSBAG_OT_scanlines)
 
 
 def register() -> None:

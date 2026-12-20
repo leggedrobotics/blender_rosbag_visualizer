@@ -29,6 +29,7 @@ class BagReader:
         self.bag_path = Path(bag_path)
         if not self.bag_path.exists():
             raise FileNotFoundError(f"{self.bag_path} does not exist.")
+        self.on_message = None  # optional callback, called once per message yielded by messages() (for progress bars)
 
     def topics(self) -> dict[str, TopicInfo]:
         with AnyReader([self.bag_path]) as reader:
@@ -43,6 +44,8 @@ class BagReader:
             connections = [c for c in reader.connections if c.topic in topics]
             for connection, timestamp_ns, rawdata in reader.messages(connections=connections):
                 msg = reader.deserialize(rawdata, connection.msgtype)
+                if self.on_message is not None:
+                    self.on_message()
                 yield BagMessage(connection.topic, connection.msgtype, timestamp_ns, msg)
 
     def first_message(self, topic: str) -> object | None:
@@ -66,8 +69,10 @@ class BagReader:
     def end_time_ns(self, topics: list[str]) -> int:
         """Latest timestamp among the given topics. Raises if none of them have messages."""
         latest = None
-        for bag_msg in self.messages(topics=topics):
-            latest = bag_msg.timestamp_ns
+        with AnyReader([self.bag_path]) as reader:  # raw timestamps only: no need to deserialize every message for this
+            connections = [c for c in reader.connections if c.topic in topics]
+            for _, timestamp_ns, _ in reader.messages(connections=connections):
+                latest = timestamp_ns
         if latest is None:
             raise ValueError(f"No messages found on topics {topics}")
         return latest
