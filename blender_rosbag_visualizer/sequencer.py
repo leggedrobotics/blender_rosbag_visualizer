@@ -85,7 +85,7 @@ class ROSBAG_OT_build_streams(bpy.types.Operator):
     """Lay the imported 3D scene (through its camera) and every camera feed side by side in the Video Sequencer of
     a new scene, in sync, ready to render as one video"""
 
-    bl_idname = "rosbag_importer.build_streams"
+    bl_idname = "rosbag_visualizer.build_streams"
     bl_label = "Build Synced Streams"
     bl_options = {"REGISTER", "UNDO"}
 

@@ -40,7 +40,7 @@ if _HAS_BPY:
         for module in _MODULES:
             module.register()
         if not _DEPENDENCIES_AVAILABLE:
-            print("[rosbag_importer] rosbags not installed - install it from "
+            print("[rosbag_visualizer] rosbags not installed - install it from "
                   "Edit > Preferences > Add-ons > Blender ROS Bag Visualizer")
 
     def unregister() -> None:
@@ -50,10 +50,10 @@ if _HAS_BPY:
 
 else:
     def register() -> None:
-        raise RuntimeError("blender_rosbag_importer.register() requires running inside Blender")
+        raise RuntimeError("blender_rosbag_visualizer.register() requires running inside Blender")
 
     def unregister() -> None:
-        raise RuntimeError("blender_rosbag_importer.unregister() requires running inside Blender")
+        raise RuntimeError("blender_rosbag_visualizer.unregister() requires running inside Blender")
 
 
 if __name__ == "__main__":

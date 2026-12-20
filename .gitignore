@@ -1,5 +1,5 @@
 __pycache__/
 *.pyc
-blender_rosbag_importer/vendor/
+blender_rosbag_visualizer/vendor/
 *_frames/
 dist/

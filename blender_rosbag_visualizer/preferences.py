@@ -24,7 +24,7 @@ def dependencies_available() -> bool:
 
 class ROSBAG_OT_install_dependencies(bpy.types.Operator):
     """Pip-install rosbags into this addon's bundled vendor/ folder"""
-    bl_idname = "rosbag_importer.install_dependencies"
+    bl_idname = "rosbag_visualizer.install_dependencies"
     bl_label = "Install Dependencies"
 
     def execute(self, context: bpy.types.Context) -> set:

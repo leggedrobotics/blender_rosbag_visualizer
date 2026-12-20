@@ -4,10 +4,10 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 
-from blender_rosbag_importer import signal_cache as sc
-from blender_rosbag_importer.marker_geometry import build_soup, build_text
-from blender_rosbag_importer.occupancy_cache import colorize
-from blender_rosbag_importer.urdf_fk import forward_kinematics, parse_urdf
+from blender_rosbag_visualizer import signal_cache as sc
+from blender_rosbag_visualizer.marker_geometry import build_soup, build_text
+from blender_rosbag_visualizer.occupancy_cache import colorize
+from blender_rosbag_visualizer.urdf_fk import forward_kinematics, parse_urdf
 
 URDF = """<robot name="t"><link name="base"/><link name="a"/><link name="b"/>
 <joint name="j1" type="revolute"><parent link="base"/><child link="a"/><origin xyz="1 0 0" rpy="0 0 0"/><axis xyz="0 0 1"/></joint>

@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).parent
-ADDON_DIR = ROOT / "blender_rosbag_importer"
+ADDON_DIR = ROOT / "blender_rosbag_visualizer"
 DIST_DIR = ROOT / "dist"
 BLENDER_PYTHONS = ("3.11", "3.13")  # Blender 4.2-5.0 ship 3.11, 5.1+ ship 3.13; wheels only load on their own version
 # blender platform name -> pip platform tags to download wheels for
@@ -53,7 +53,7 @@ def _build_one(blender_platform: str, pip_platforms: list[str]) -> Path:
             f.write(f'platforms = ["{blender_platform}"]\nwheels = [\n{wheel_lines}]\n')
 
         DIST_DIR.mkdir(exist_ok=True)
-        return Path(shutil.make_archive(str(DIST_DIR / f"blender_rosbag_importer-{blender_platform}"), "zip", stage))
+        return Path(shutil.make_archive(str(DIST_DIR / f"blender_rosbag_visualizer-{blender_platform}"), "zip", stage))
 
 
 def main() -> None:

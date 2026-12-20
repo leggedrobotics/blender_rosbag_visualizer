@@ -1,5 +1,5 @@
 """RosbagTopicEntry: one row of the per-file topic checklist shown by the import
-operator (blender_rosbag_importer.operators.IMPORT_OT_rosbag). A PropertyGroup
+operator (blender_rosbag_visualizer.operators.IMPORT_OT_rosbag). A PropertyGroup
 rather than flat Scene attributes (unlike articulated_splats/blender_plugin.py's
 INPUT_PROPERTIES list) since the topic list is dynamic - populated fresh each time
 the user picks a bag file - and lives on the operator itself, not the Scene, so it

@@ -24,7 +24,7 @@ Geometry is rewritten in place as the timeline scrubs, so long bags stay light.
 ## Install
 
 Blender 4.2 or newer (Windows, Linux, macOS). Download the zip for your platform from the
-[latest release](https://github.com/leggedrobotics/blender_rosbag_importer/releases/latest) and drag it onto a Blender window,
+[latest release](https://github.com/leggedrobotics/blender_rosbag_visualizer/releases/latest) and drag it onto a Blender window,
 or run `blender --command extension install-file --enable <zip>`. Then use File > Import > ROS Bag.
 The zips bundle `rosbags` for Blender's Python 3.11 and 3.13; build them yourself with `python build.py`.
 
@@ -42,6 +42,6 @@ large bags tractable. Point cloud color source, range and point size are inputs 
 
 ## Code
 
-The inner `blender_rosbag_importer/` package is the add-on. Decoding and caching modules (`*_decode.py`, `*_cache.py`,
+The inner `blender_rosbag_visualizer/` package is the add-on. Decoding and caching modules (`*_decode.py`, `*_cache.py`,
 `marker_geometry.py`, `tf_tree.py`, `time_alignment.py`, `frame_bracket.py`) never import `bpy`; the `import_*.py` modules build
 the Blender objects.
