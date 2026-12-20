@@ -1,7 +1,31 @@
+<div align="center">
+
 # Blender ROS Bag Visualizer
 
-Blender add-on that imports ROS bags (ROS 1 `.bag`, ROS 2 `.db3`/`.mcap`) as animated scenes for renders and figures.
-Project page with demo clips: https://rffr.leggedrobotics.com/works/blender/
+**Turn ROS bags into animated Blender scenes for renders and figures.**
+
+[![Project page](https://img.shields.io/badge/project%20page-rffr.leggedrobotics.com-A8DADC?style=flat-square)](https://rffr.leggedrobotics.com/works/blender/)
+[![Release](https://img.shields.io/github/v/release/leggedrobotics/blender_rosbag_visualizer?style=flat-square&color=B7E4C7)](https://github.com/leggedrobotics/blender_rosbag_visualizer/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-CDE7F0?style=flat-square)](LICENSE)
+![Blender 4.2+](https://img.shields.io/badge/Blender-4.2%2B-F4C7C3?style=flat-square&logo=blender&logoColor=white)
+![ROS 1 and ROS 2](https://img.shields.io/badge/ROS-1%20%7C%202-A8DADC?style=flat-square&logo=ros&logoColor=white)
+![Platforms](https://img.shields.io/badge/platforms-Linux%20%7C%20macOS%20%7C%20Windows-B7E4C7?style=flat-square)
+
+**Project page:** [https://rffr.leggedrobotics.com/works/blender/](https://rffr.leggedrobotics.com/works/blender/)
+
+[Install](#install) · [Supported topics](#supported-topics) · [Use](#use) · [Code](#code)
+
+| Poses, twists and IMU | Joint states | Occupancy grids |
+|:---:|:---:|:---:|
+| <img src="docs/signals.gif" width="280"> | <img src="docs/joints.gif" width="280"> | <img src="docs/occupancy.gif" width="280"> |
+
+</div>
+
+Imports ROS 1 `.bag` and ROS 2 `.db3`/`.mcap` bags (TF, point clouds, images, maps, markers, poses, IMU, joint states and more)
+as one animated scene, with Geometry Nodes effects, camera looks and robot model import. See the
+[project page](https://rffr.leggedrobotics.com/works/blender/) for demo clips of every topic type.
+
+## Supported topics
 
 | Topic type | Becomes |
 |---|---|
