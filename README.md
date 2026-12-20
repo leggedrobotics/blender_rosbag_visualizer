@@ -11,6 +11,11 @@ Project page with demo clips: https://rffr.leggedrobotics.com/works/blender/
 | `grid_map_msgs/GridMap` | animated heightfield mesh, colored by elevation or a packed color layer |
 | `sensor_msgs/LaserScan`, depth `Image` | animated point cloud (depth images need a `camera_info` beside them), so every point cloud effect works on them |
 | `nav_msgs/Odometry`, `Path`, `geometry_msgs/PoseArray` | glowing trail that grows with the timeline |
+| `geometry_msgs/PoseStamped`, `PoseWithCovarianceStamped`, `PointStamped` | axis triad (or ball) with a 6 s trail, plus a 2-sigma ellipsoid for covariances |
+| `geometry_msgs/Twist`, `TwistStamped`, `Wrench`, `Vector3Stamped`, `sensor_msgs/Imu` | a linear arrow, a rotation arc and a value label above the frame; arrow lengths are scaled to the 95th percentile of the topic |
+| `sensor_msgs/CameraInfo` | the camera frustum drawn from its real intrinsics |
+| `nav_msgs/OccupancyGrid` | animated map plane (unknown clear, free faint, occupied bright, costs blended), placed from the grid's origin pose |
+| `sensor_msgs/JointState` | joint skeleton from the URDF (`/robot_description` in the bag, or the *URDF* option); links the TF does not publish get frames driven by the joint states |
 | `visualization_msgs/Marker`, `MarkerArray` | one animated mesh per topic: cubes, spheres, cylinders, voxel/sphere lists, points, lines, arrows, triangles, text (mesh files are drawn as boxes) |
 
 Everything is attached to its `header.frame_id` empty and shares one timeline, so frame N is the same bag time for every topic.
@@ -25,7 +30,7 @@ The zips bundle `rosbags` for Blender's Python 3.11 and 3.13; build them yoursel
 
 ## Use
 
-Pick a bag, tick the topics to import and override "Import As" per row if needed. The stride and `Max Points/Scan` options keep
+Pick a bag, tick the topics (IMU and CameraInfo topics are listed but not ticked, since bags often have several) to import and override "Import As" per row if needed. The stride and `Max Points/Scan` options keep
 large bags tractable. Point cloud color source, range and point size are inputs of the "ROSBag Crossfade" modifier.
 
 - **Effects:** the sidebar tab ROS Bag > ROS Bag Effects adds Geometry Nodes looks to a point cloud or grid map: radar pulse,

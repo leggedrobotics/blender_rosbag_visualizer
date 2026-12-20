@@ -45,6 +45,12 @@ class BagReader:
                 msg = reader.deserialize(rawdata, connection.msgtype)
                 yield BagMessage(connection.topic, connection.msgtype, timestamp_ns, msg)
 
+    def first_message(self, topic: str) -> object | None:
+        """The first message on `topic` (e.g. a latched /robot_description), or None."""
+        for bag_msg in self.messages(topics=[topic]):
+            return bag_msg.msg
+        return None
+
     def start_time_ns(self, topics: list[str]) -> int:
         """Earliest timestamp among the given topics. Raises if none of them have messages."""
         earliest = None

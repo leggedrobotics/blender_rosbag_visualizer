@@ -10,11 +10,12 @@ from pathlib import Path
 import bpy
 from bpy_extras.io_utils import ImportHelper
 
-from . import (grid_map_cache, image_planes, import_grid_map, import_images, import_markers, import_point_clouds, import_robot, range_cache, trails,
+from . import (grid_map_cache, image_planes, import_grid_map, import_images, import_joint_fk, import_markers, import_occupancy,
+               import_point_clouds, import_robot, joint_cache, occupancy_cache, range_cache, signal_cache, trails, urdf_fk,
                marker_cache,
                materials, point_cloud_cache)
 from .bag_reader import BagReader
-from .properties import RosbagTopicEntry, default_kind_for
+from .properties import DEFAULT_OFF, RosbagTopicEntry, default_kind_for
 from .tf_tree import TFTree
 from .time_alignment import TimeAlignment
 from .ui_list import ROSBAG_UL_topics
@@ -35,7 +36,7 @@ def _scan_topics(operator: "IMPORT_OT_rosbag", bag_path: Path) -> None:
         entry.msgtype = info.msgtype
         entry.count = info.count
         entry.kind = default_kind_for(info.msgtype, info.name)
-        entry.selected = entry.kind != "SKIP"
+        entry.selected = entry.kind != "SKIP" and info.msgtype not in DEFAULT_OFF
 
 
 def _on_filepath_update(operator: "IMPORT_OT_rosbag", context: bpy.types.Context) -> None:
@@ -90,6 +91,14 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
         name="Grid Map Stride", default=1, min=1,
         description="Import every Nth grid map message",
     )
+    urdf_file: bpy.props.StringProperty(
+        name="URDF", subtype="FILE_PATH", default="",
+        description="URDF for Joint States topics (default: the bag's /robot_description topic)",
+    )
+    topic_filter: bpy.props.StringProperty(
+        name="Topics", default="", options={"HIDDEN"},
+        description="Comma-separated topic names to import instead of the checklist (for scripts)",
+    )
     topics: bpy.props.CollectionProperty(type=RosbagTopicEntry)
     topics_active_index: bpy.props.IntProperty()
 
@@ -105,6 +114,7 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
         col.prop(self, "render_feeds")
         col.prop(self, "grid_map_stride")
         col.prop(self, "robot_model")
+        col.prop(self, "urdf_file")
 
         layout.label(text="Topics:")
         if not self.topics:
@@ -121,6 +131,10 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
         if not self.topics:
             _scan_topics(self, bag_path)
 
+        if self.topic_filter:
+            wanted = {name.strip() for name in self.topic_filter.split(",")}
+            for t in self.topics:
+                t.selected = t.name in wanted
         selected = [t for t in self.topics if t.selected and t.kind != "SKIP"]
         if not selected:
             self.report({"ERROR"}, "No topics selected for import")
@@ -146,14 +160,20 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
         empties = import_point_clouds.create_tf_empties(tf_tree, align, collection)
         self.report({"INFO"}, f"Created {len(empties)} TF empties")
 
+        tf_roots = _tf_roots(tf_tree)
+        joint_caches = self._import_joint_states(selected, reader, align, empties, collection, bag_path.parent / f"{bag_path.stem}_frames", tf_roots)
+
         if self.robot_model:
+            frame_range = (context.scene.frame_start, context.scene.frame_end)
             followed = import_robot.attach_robot(Path(bpy.path.abspath(self.robot_model)), empties, collection)
+            context.scene.frame_start, context.scene.frame_end = frame_range  # the USD import resets the range to its own (0 to 0)
             self.report({"INFO"}, f"Robot model: {followed} meshes follow TF")
 
         max_points = self.max_points_per_scan or None
         frames_dir = bag_path.parent / f"{bag_path.stem}_frames"
         point_cloud_material = None
         grid_map_material = None
+        marker_material = None
 
         for topic in selected:
             if topic.kind == "POINTCLOUD":
@@ -193,15 +213,26 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
                     cache.frame_id = f"{cache.frame_id}_link"  # e.g. a radar publishing in "radar" while TF has "radar_link"
                 import_point_clouds.create_animated_point_cloud(topic.name, cache, empties, collection, point_cloud_material)
                 self.report({"INFO"}, f"{topic.name}: {len(cache.frame_to_path)} range scans (animated)")
+            elif topic.kind == "SIGNAL":
+                cache_dir = frames_dir / f"{topic.name.strip('/').replace('/', '_')}_cache"
+                cache = signal_cache.cache_signal_topic(reader, topic.name, cache_dir, align, default_frame=_default_frame(empties))
+                cache.frame_id = _resolve_frame(cache.frame_id, empties, tf_roots)
+                marker_material = marker_material or materials.ensure_marker_material()
+                import_markers.create_animated_markers(topic.name, cache, empties, collection, marker_material)
+                self.report({"INFO"}, f"{topic.name}: {len(cache.frame_to_path)} samples drawn (animated)")
+            elif topic.kind == "OCCUPANCY":
+                cache_dir = frames_dir / f"{topic.name.strip('/').replace('/', '_')}_cache"
+                cache = occupancy_cache.cache_occupancy_topic(reader, topic.name, cache_dir, align, stride=self.grid_map_stride)
+                import_occupancy.create_animated_occupancy(topic.name, cache, empties, collection)
+                self.report({"INFO"}, f"{topic.name}: {len(cache.frame_to_path)} occupancy grids (animated)")
             elif topic.kind == "PATH":
                 if trails.import_path_topic(reader, topic.name, align, empties, collection) is not None:
                     self.report({"INFO"}, f"{topic.name}: trail added")
             elif topic.kind == "MARKER":
                 cache_dir = frames_dir / f"{topic.name.strip('/').replace('/', '_')}_cache"
                 cache = marker_cache.cache_marker_topic(reader, topic.name, cache_dir, align, stride=1)
-                if grid_map_material is None:
-                    grid_map_material = materials.ensure_grid_map_material()
-                import_markers.create_animated_markers(topic.name, cache, empties, collection, grid_map_material)
+                marker_material = marker_material or materials.ensure_marker_material()
+                import_markers.create_animated_markers(topic.name, cache, empties, collection, marker_material)
                 self.report({"INFO"}, f"{topic.name}: {len(cache.frame_to_path)} marker snapshots (animated)")
             elif topic.kind == "IMAGE":
                 out_dir = frames_dir / topic.name.strip("/").replace("/", "_")
@@ -225,6 +256,60 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
                 self.report({"INFO"}, f"{topic.name}: {len(sequence.paths)} image frames (animated)")
 
         return {"FINISHED"}
+
+
+    def _import_joint_states(self, selected, reader, align, empties, collection, frames_dir, tf_roots) -> list:
+        """Joint skeletons, plus empties for URDF links missing from TF; runs before the robot model is attached."""
+        joint_topics = [t for t in selected if t.kind == "JOINTS"]
+        if not joint_topics:
+            return []
+        text = _urdf_text(reader, self.urdf_file)
+        if text is None:
+            self.report({"WARNING"}, "Joint States need a URDF: set the URDF option or record /robot_description")
+            return []
+        urdf = urdf_fk.parse_urdf(text)
+        caches = []
+        material = materials.ensure_marker_material()
+        for topic in joint_topics:
+            cache_dir = frames_dir / f"{topic.name.strip('/').replace('/', '_')}_cache"
+            cache = joint_cache.cache_joint_topic(reader, topic.name, cache_dir, align, urdf)
+            created = import_joint_fk.create_fk_empties(cache, urdf, empties, collection)
+            skeleton_frame = _resolve_frame(urdf.root, empties, tf_roots)
+            cache.skeleton.frame_id = skeleton_frame
+            skeleton = import_markers.create_animated_markers(f"{topic.name}_skeleton", cache.skeleton, empties, collection, material)
+            if skeleton is not None:
+                skeleton.show_in_front = True  # drawn through the robot's meshes in the viewport
+            self.report({"INFO"}, f"{topic.name}: joint skeleton, {len(created)} frames driven from joint states")
+            caches.append(cache)
+        return caches
+
+
+def _urdf_text(reader: BagReader, urdf_file: str) -> str | None:
+    if urdf_file:
+        return Path(bpy.path.abspath(urdf_file)).read_text()
+    msg = reader.first_message("/robot_description")
+    return getattr(msg, "data", None) if msg is not None else None
+
+
+def _tf_roots(tf_tree: TFTree) -> set:
+    """Frames that are parents but never children: the TF root has no empty, it is the world origin."""
+    return {f.parent_frame_id for f in tf_tree.frames.values()} - set(tf_tree.frames)
+
+
+def _resolve_frame(frame_id: str | None, empties: dict, roots: set) -> str | None:
+    """The TF empty for a message frame: itself, else the same name with/without `_link` (an IMU stamped imu_link when the TF
+    says imu), else the base. A TF root frame resolves to None (the world origin), which is where its empty-less frame is."""
+    for candidate in (frame_id, (frame_id or "").removesuffix("_link"), f"{frame_id}_link"):
+        if candidate and candidate in empties:
+            return candidate
+        if candidate and candidate in roots:
+            return None
+    return _default_frame(empties)
+
+
+def _default_frame(empties: dict) -> str | None:
+    """The frame for unstamped messages (a Twist on /cmd_vel): the robot base if the TF has one."""
+    return next((name for name in ("base", "base_link", "base_footprint") if name in empties), None)
 
 
 def _guess_camera_frame(topic: str, empties: dict) -> str | None:

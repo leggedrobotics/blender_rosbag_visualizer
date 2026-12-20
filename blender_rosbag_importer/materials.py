@@ -60,3 +60,24 @@ def ensure_point_cloud_material() -> bpy.types.Material:
 def ensure_grid_map_material() -> bpy.types.Material:
     """Returns the shared grid-map material, creating it on first use."""
     return _ensure_attribute_color_material(GRID_MAP_MATERIAL_NAME)
+
+
+MARKER_MATERIAL_NAME = "ROSBag Marker"
+
+
+def ensure_marker_material() -> bpy.types.Material:
+    """Markers and signal drawings: the marker color is also emitted (so it stays vivid on dark scenes, like RViz), and its
+    alpha makes a covariance ellipsoid see-through."""
+    existing = bpy.data.materials.get(MARKER_MATERIAL_NAME)
+    if existing is not None:
+        return existing
+    mat = _ensure_attribute_color_material(MARKER_MATERIAL_NAME)
+    nodes, links = mat.node_tree.nodes, mat.node_tree.links
+    attr, bsdf = next(n for n in nodes if n.type == "ATTRIBUTE"), next(n for n in nodes if n.type == "BSDF_PRINCIPLED")
+    links.new(attr.outputs["Color"], bsdf.inputs["Emission Color"])
+    links.new(attr.outputs["Alpha"], bsdf.inputs["Alpha"])
+    bsdf.inputs["Emission Strength"].default_value = 0.6
+    bsdf.inputs["Roughness"].default_value = 0.6
+    if hasattr(mat, "surface_render_method"):
+        mat.surface_render_method = "BLENDED"
+    return mat

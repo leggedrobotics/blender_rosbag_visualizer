@@ -34,12 +34,12 @@ def _write_mesh(mesh: bpy.types.Mesh, arrays: dict) -> None:
     attr.data.foreach_set("color", colors.astype(np.float32).ravel())
 
 
-def _write_texts(texts: list, arrays: dict, parent, collection: bpy.types.Collection, scene) -> None:
+def _write_texts(texts: list, arrays: dict, parent, collection: bpy.types.Collection, scene, prefix: str) -> None:
     """Shows the snapshot's text markers on a pool of Text objects that always face the scene camera."""
     strings = [str(s) for s in arrays.get("text_str", [])]
     for i, string in enumerate(strings):
         if i == len(texts):
-            curve = bpy.data.curves.new(f"marker_text_{i}", "FONT")
+            curve = bpy.data.curves.new(f"{prefix}{i}", "FONT")
             curve.align_x, curve.align_y = "CENTER", "BOTTOM"
             obj = bpy.data.objects.new(curve.name, curve)
             if parent is not None:
@@ -49,8 +49,12 @@ def _write_texts(texts: list, arrays: dict, parent, collection: bpy.types.Collec
                 con = obj.constraints.new("COPY_ROTATION")
                 con.target, con.target_space, con.owner_space = scene.camera, "WORLD", "WORLD"
             obj.data.materials.append(_text_material())
+            obj.visible_shadow = False  # glyph shadows only add clutter on the floor
             texts.append(obj)
         obj = texts[i]
+        if scene.camera is not None and not obj.constraints:  # the camera may be added after the import
+            con = obj.constraints.new("COPY_ROTATION")
+            con.target, con.target_space, con.owner_space = scene.camera, "WORLD", "WORLD"
         obj.hide_viewport = obj.hide_render = False
         obj.data.body = string
         obj.data.size = max(float(arrays["text_size"][i]), 1e-3)
@@ -82,8 +86,8 @@ def _bind(obj: bpy.types.Object, record: dict) -> None:
     paths = [Path(p) for p in record["paths"]]
     state = {"last_index": -1}
     prefix = f"marker_text_{obj.name}_"
-    texts: list = sorted((o for o in bpy.data.objects if o.name.startswith("marker_text_") and o.parent == parent),
-                         key=lambda o: o.name)
+    texts: list = sorted((o for o in bpy.data.objects if o.name.startswith(prefix) and o.parent == parent),
+                         key=lambda o: o.name)  # per topic: two marker topics on one frame must not share (and hide) each other's labels
 
     def update(scene: bpy.types.Scene) -> None:
         idx, _ = bracket(frames, scene.frame_current)
@@ -92,7 +96,7 @@ def _bind(obj: bpy.types.Object, record: dict) -> None:
         state["last_index"] = idx
         arrays = load_cached_markers(paths[idx])
         _write_mesh(mesh, arrays)
-        _write_texts(texts, arrays, parent, collection, scene)
+        _write_texts(texts, arrays, parent, collection, scene, prefix)
 
     bpy.app.handlers.frame_change_pre.append(update)
     _active_handlers.append(update)
