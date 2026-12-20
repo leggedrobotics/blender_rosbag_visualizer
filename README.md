@@ -5,7 +5,7 @@
 **Turn ROS bags into animated Blender scenes for renders and figures.**
 
 [![Project page](https://img.shields.io/badge/project%20page-rffr.leggedrobotics.com-A8DADC?style=flat-square)](https://rffr.leggedrobotics.com/works/blender/)
-[![Release](https://img.shields.io/github/v/release/leggedrobotics/blender_rosbag_visualizer?style=flat-square&color=B7E4C7)](https://github.com/leggedrobotics/blender_rosbag_visualizer/releases/latest)
+[![Release](https://img.shields.io/github/v/release/leggedrobotics/blender_rosbag_visualizer?style=flat-square&color=B7E4C7)](https://github.com/leggedrobotics/blender_rosbag_visualizer/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-CDE7F0?style=flat-square)](LICENSE)
 ![Blender 4.2+](https://img.shields.io/badge/Blender-4.2%2B-F4C7C3?style=flat-square&logo=blender&logoColor=white)
 ![ROS 1 and ROS 2](https://img.shields.io/badge/ROS-1%20%7C%202-A8DADC?style=flat-square&logo=ros&logoColor=white)
@@ -48,7 +48,7 @@ Geometry is rewritten in place as the timeline scrubs, so long bags stay light.
 ## Install
 
 Blender 4.2 or newer (Windows, Linux, macOS). Download the zip for your platform from the
-[latest release](https://github.com/leggedrobotics/blender_rosbag_visualizer/releases/latest) and drag it onto a Blender window,
+[GitHub Releases page](https://github.com/leggedrobotics/blender_rosbag_visualizer/releases) and drag it onto a Blender window,
 or run `blender --command extension install-file --enable <zip>`. Then use File > Import > ROS Bag.
 The zips bundle `rosbags` for Blender's Python 3.11 and 3.13; build them yourself with `python build.py`.
 
