@@ -62,3 +62,14 @@ def test_occupancy_colors():
     rgba = colorize(np.array([[-1, 0, 100]], dtype=np.int8))
     assert rgba[0, 0, 3] == 0 and 0 < rgba[0, 1, 3] < rgba[0, 2, 3] == 255  # unknown clear, free faint, occupied opaque
     assert rgba[0, 2, 2] > rgba[0, 1, 2]
+
+
+def test_depth_image_is_colorized():
+    from types import SimpleNamespace
+    import numpy as np
+    from blender_rosbag_visualizer.image_decode import decode_raw_image
+    depth = np.array([[0.5, 5.0], [np.nan, 0.0]], dtype=np.float32)
+    msg = SimpleNamespace(encoding="32FC1", height=2, width=2, data=depth.tobytes())
+    rgb = decode_raw_image(msg)
+    assert rgb.shape == (2, 2, 3) and rgb.dtype == np.uint8
+    assert rgb[1].sum() == 0 and rgb[0, 0].sum() > 0 and tuple(rgb[0, 0]) != tuple(rgb[0, 1])
