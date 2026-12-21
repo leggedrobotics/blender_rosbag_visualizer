@@ -15,9 +15,11 @@
 
 [Install](#install) · [Supported topics](#supported-topics) · [Use](#use) · [Samples](samples) · [Code](#code)
 
-| Poses, twists and IMU | Joint states | Occupancy grids |
-|:---:|:---:|:---:|
-| <img src="docs/signals.gif" width="280"> | <img src="docs/joints.gif" width="280"> | <img src="docs/occupancy.gif" width="280"> |
+| Camera feeds | Poses, twists and IMU |
+|:---:|:---:|
+| <img src="docs/cameras.gif" width="400"> | <img src="docs/signals.gif" width="400"> |
+| **Joint states** | **Occupancy grids** |
+| <img src="docs/joints.gif" width="400"> | <img src="docs/occupancy.gif" width="400"> |
 
 </div>
 
