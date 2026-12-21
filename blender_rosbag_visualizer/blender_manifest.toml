@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "blender_rosbag_visualizer"
-version = "0.4.2"
+version = "0.4.3"
 name = "Blender ROS Bag Visualizer"
 tagline = "Import ROS bags: point clouds, TF motion, images, markers"
 maintainer = "Max Wilder-Smith <maxwildersmith@gmail.com>"
