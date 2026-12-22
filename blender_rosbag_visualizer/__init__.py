@@ -1,7 +1,9 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 bl_info = {
     "name": "Blender ROS Bag Visualizer",
     "description": "Import point clouds, TF motion, and image sequences from ROS bags",
-    "author": "Max Wilder-Smith",
+    "author": "Maximum Wilder-Smith",
     "version": (0, 1, 0),
     "blender": (4, 2, 0),
     "location": "File > Import > ROS Bag",

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Geometry Nodes modifier shared by every imported point-cloud topic: crossfades
 between the two scans that import_point_clouds.py keeps loaded into the object's
 Point Cloud data at any given moment, and lets the displayed color be switched live

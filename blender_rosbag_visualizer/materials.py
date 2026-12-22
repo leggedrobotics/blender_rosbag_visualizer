@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Shared materials for imported point clouds and grid maps: both are just a
 Principled BSDF driven by the object's per-point/per-vertex "Color" attribute, so
 they share one builder (`_ensure_attribute_color_material`) and differ only in name

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Writes a small synthetic ROS 2 bag (demo.mcap) for trying the effects: a robot circling a box room with pillars, a 3D lidar
 on it (`/lidar/points`) and a rippling elevation map (`/elevation`, grid_map_msgs/GridMap), with TF.
 usage: python make_demo_bag.py [out_dir]   (needs `pip install rosbags numpy`)"""

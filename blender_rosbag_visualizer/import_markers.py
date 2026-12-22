@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """bpy layer: one animated Mesh object per Marker / MarkerArray topic. The faces of every marker in the scene are
 written into that one mesh (with a per-vertex "Color") whenever the timeline passes a new message, so a whole voxel map
 or a set of lines is a single cheap object. Parented to the markers' TF frame, like point clouds and grid maps."""

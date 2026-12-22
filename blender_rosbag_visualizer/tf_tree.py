@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Builds per-child-frame transform time series from a bag's /tf and /tf_static topics.
 
 Each child frame becomes one TFFrame: a sorted list of (timestamp_ns, translation,

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Place an image topic's Image Empty as that camera's view: parented to the TF frame its messages are stamped in
 (``header.frame_id``, a ROS optical frame: x right, y down, z forward), set ``distance`` metres out along the optical
 axis, upright, and as wide as the camera's field of view is at that distance (from the topic's CameraInfo, else a 90

@@ -1,0 +1,21 @@
+Blender ROS Bag Visualizer
+Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith. Released under the MIT License (see LICENSE, AUTHORS).
+
+The source code in this repository is original and covered by LICENSE. It runs inside Blender
+(GPL, https://www.blender.org), which is not part of this repository.
+
+The release zips (built with build.py, not stored in this repository) additionally bundle these
+third-party Python wheels, each under its own license:
+
+  rosbags          Apache-2.0   https://gitlab.com/ternaris/rosbags
+  ruamel.yaml      MIT          https://sourceforge.net/projects/ruamel-yaml/
+  lz4              BSD-3-Clause https://github.com/python-lz4/python-lz4
+  backports.zstd   PSF-2.0      https://github.com/Rogdham/backports.zstd
+  typing_extensions PSF-2.0     https://github.com/python/typing_extensions
+  apsw             any-OSI      https://github.com/rogerbinns/apsw
+
+Each wheel carries its full license text in its dist-info folder inside the zip.
+
+Not covered by this license and not distributed here: the recorded bags, robot models (URDF/USD/glTF)
+and any other data you import belong to their owners. The preview clips in docs/ show ETH RSL
+research data and are provided for illustration only.

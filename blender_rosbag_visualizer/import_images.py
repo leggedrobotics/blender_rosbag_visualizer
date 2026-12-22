@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """bpy layer: extracts an image topic to a numbered frame sequence on disk and loads
 it into Blender as an Image datablock with source='SEQUENCE', animated the same way
 point clouds and grid maps are - held at whichever message's frame most recently

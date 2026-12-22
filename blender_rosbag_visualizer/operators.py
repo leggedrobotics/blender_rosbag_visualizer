@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """IMPORT_OT_rosbag: the main import operator.
 
 Standard Blender ImportHelper pattern: invoke() opens a file browser, draw() renders

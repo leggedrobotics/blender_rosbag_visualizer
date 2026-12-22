@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Shared Color Ramp helper: the Turbo rainbow (dark blue -> cyan -> green -> yellow -> red) used
 by both point_cloud_nodes.py (per-point scalar field coloring) and grid_map_nodes.py
 (elevation coloring), so the two features read as one visual language instead of

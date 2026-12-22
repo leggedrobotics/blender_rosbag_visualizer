@@ -3,8 +3,13 @@ id = "blender_rosbag_visualizer"
 version = "0.4.3"
 name = "Blender ROS Bag Visualizer"
 tagline = "Import ROS bags: point clouds, TF motion, images, markers"
-maintainer = "Max Wilder-Smith <maxwildersmith@gmail.com>"
+maintainer = "Maximum Wilder-Smith <mwilder@ethz.ch>"
 type = "add-on"
 blender_version_min = "4.2.0"
 license = ["SPDX:MIT"]
+copyright = ["2026 ETH Zurich, Maximum Wilder-Smith"]
+website = "https://rffr.leggedrobotics.com/works/blender/"
+tags = ["Import-Export", "Animation", "3D View"]
+# inline table on purpose: build.py appends platforms/wheels at the end, which would land inside a [permissions] table
+permissions = { files = "Read ROS bag files and write extracted image frames next to them" }
 # wheels = [...] and platforms = [...] are appended per-platform by build.py

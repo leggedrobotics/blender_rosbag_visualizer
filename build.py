@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Build one drag-and-drop Blender extension zip per platform, with rosbags' wheels for Python 3.11 and 3.13 bundled."""
 from __future__ import annotations
 

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Builds a ready-to-play scene for one effect from a small synthetic bag (made on first use). Run it in Blender 4.2+ with the add-on
 installed and enabled:
     blender --python samples/effects_demo.py -- RADAR_PULSE            # opens the scene in the GUI, press Space to play

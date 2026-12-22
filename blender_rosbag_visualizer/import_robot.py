@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Robot models that follow the bag's TF: a USD (or glTF) file whose link names are TF frame names.
 
 Every mesh is parented to the TF empty of the link it hangs under, keeping its pose relative to that link, so the model

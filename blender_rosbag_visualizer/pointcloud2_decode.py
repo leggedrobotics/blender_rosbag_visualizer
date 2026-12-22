@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Hand-rolled sensor_msgs/PointCloud2 -> numpy decoding.
 
 rosbags deserializes PointCloud2 into a message object with a raw `data` byte buffer

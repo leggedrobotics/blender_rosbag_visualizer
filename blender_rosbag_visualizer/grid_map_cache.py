@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Decodes a GridMap topic's messages and caches each scan to disk as a .npz, keyed
 by Blender frame number - mirrors point_cloud_cache.py's approach exactly (see that
 module's docstring for the "why cache to disk instead of holding everything in

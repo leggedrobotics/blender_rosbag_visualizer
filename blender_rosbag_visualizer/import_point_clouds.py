@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """bpy layer: creates keyframed TF empties, and one animated Point Cloud object per
 topic whose data is updated in place as the timeline scrubs (via a frame_change_pre
 handler reading point_cloud_cache.py's per-scan .npz cache) rather than a stack of

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Pure-python sensor_msgs/Image and sensor_msgs/CompressedImage -> numpy/bytes decoding.
 
 CompressedImage already contains ready-to-write JPEG/PNG bytes, so that path needs no

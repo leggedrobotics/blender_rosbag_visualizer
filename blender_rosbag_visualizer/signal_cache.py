@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Poses, points, twists, wrenches, IMU samples and camera frustums as synthetic markers (numpy, no bpy). Each message is
 turned into the same marker dicts a visualization_msgs/Marker would give, so marker_geometry.build_soup draws them and
 import_markers.py animates them. One snapshot per Blender frame (the latest message in it), cached as .npz like markers."""

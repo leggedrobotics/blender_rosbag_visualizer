@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Geometry Nodes modifier shared by every imported GridMap topic - the grid_map
 counterpart to point_cloud_nodes.py, built the same way and for largely the same
 reasons (see that module's docstring for background on why this add-on drives

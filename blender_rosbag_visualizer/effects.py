@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Ready-made Geometry Nodes effects for imported point clouds, grid maps and markers.
 
 Each effect is a node group built on first use and added as one extra modifier after the importer's own. They all drive

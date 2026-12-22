@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """bpy layer: creates one animated Mesh object per GridMap topic - the full rows x
 cols grid of vertices/quads is built ONCE at import time (grid geometry - i.e.
 resolution/length_x/length_y - is assumed constant for a topic, exactly like

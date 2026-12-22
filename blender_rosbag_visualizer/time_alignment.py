@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Maps ROS bag timestamps onto Blender frame numbers, anchored to t=0 by default."""
 from dataclasses import dataclass
 

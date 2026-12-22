@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """bpy layer: one animated textured plane per OccupancyGrid topic. The map picture is rewritten whenever the timeline
 passes a new message, and the plane is placed from the grid's origin pose, resolution and size, parented to the map's
 TF frame. Free space is faint, unknown is transparent, occupied is bright (see occupancy_cache.colorize)."""

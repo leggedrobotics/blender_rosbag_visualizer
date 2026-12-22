@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Keeps the animated geometry alive across save and reopen. The point cloud, grid map and marker objects are rewritten
 by frame-change handlers that only exist in memory, so each object stores a small record (which cache files hold which
 frames) and this load handler rebinds the handlers when a .blend is opened."""

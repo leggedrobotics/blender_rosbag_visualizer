@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Decodes a PointCloud2 topic's messages and caches each scan to disk as a .npz,
 keyed by Blender frame number. The animation layer (import_point_clouds.py) loads
 these on demand rather than holding every scan's arrays in memory for the whole

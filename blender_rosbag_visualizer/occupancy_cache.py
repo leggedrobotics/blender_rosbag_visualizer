@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """nav_msgs/OccupancyGrid (maps and costmaps) as RGBA pictures plus their placement (numpy, no bpy), cached as one
 .npz per message keyed by Blender frame - same approach as grid_map_cache.py."""
 import logging

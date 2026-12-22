@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """URDF forward kinematics from sensor_msgs/JointState (numpy only, no bpy). Parses the joint tree of a URDF string and
 gives each link's pose in the root link for a set of joint positions - used to draw a joint skeleton and to drive the
 frames a bag's TF does not publish."""

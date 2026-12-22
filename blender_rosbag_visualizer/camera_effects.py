@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Camera-based looks, run from F3 search or a script:
 
 - Camera Color: the lidar (or any point cloud) takes its color from a camera feed, by projecting every point into the

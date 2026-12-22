@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Glowing motion trails: a curve that draws itself along a path as the timeline plays. Built from the recorded motion
 of a TF empty, or from Odometry / Path / PoseArray topics (pose lists in the message's own frame)."""
 import bisect

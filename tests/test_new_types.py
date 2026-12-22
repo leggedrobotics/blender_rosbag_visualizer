@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Pure-python checks for the pose/vector/IMU/CameraInfo drawings, OccupancyGrid colors and URDF kinematics (no bpy, no bag)."""
 import math
 from types import SimpleNamespace as NS

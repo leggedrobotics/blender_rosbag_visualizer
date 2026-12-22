@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Turns LaserScan and depth Image topics into point-cloud scans, cached in the same .npz layout as PointCloud2 topics so
 the animated point cloud object (import_point_clouds.py) and its effects work on them unchanged. No bpy here."""
 import logging

@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """RosbagTopicEntry: one row of the per-file topic checklist shown by the import
 operator (blender_rosbag_visualizer.operators.IMPORT_OT_rosbag). A PropertyGroup
 rather than flat Scene attributes (unlike articulated_splats/blender_plugin.py's

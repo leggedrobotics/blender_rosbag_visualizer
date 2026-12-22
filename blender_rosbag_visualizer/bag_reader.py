@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Thin wrapper around rosbags.highlevel.AnyReader: list topics, iterate messages
 in timestamp order. Kept free of bpy so it can be unit-tested outside Blender.
 """

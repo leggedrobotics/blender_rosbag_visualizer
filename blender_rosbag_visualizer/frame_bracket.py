@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Pure-python (no bpy import) helper shared by every per-frame playback handler
 (import_point_clouds.py, import_grid_map.py, import_images.py): given a sorted list
 of Blender frame numbers - one per cached scan/mesh/image, keyed the same way

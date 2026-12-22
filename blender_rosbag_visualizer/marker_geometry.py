@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """visualization_msgs/Marker -> polygon soup (numpy, no bpy): one vertex/loop/face array set per scene snapshot.
 
 Every marker becomes plain faces with a per-vertex RGBA, so one mesh per topic can show a whole MarkerArray. Supported:

@@ -76,4 +76,4 @@ the Blender objects.
 
 ## License
 
-MIT, see [LICENSE](LICENSE).
+©2026 ETH Zurich, Maximum Wilder-Smith. Created by: Maximum Wilder-Smith. MIT, see [LICENSE](LICENSE), [AUTHORS](AUTHORS) and [NOTICE](NOTICE) (bundled third-party wheels, data and models not covered).

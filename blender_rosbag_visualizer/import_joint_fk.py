@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """bpy layer: TF-style empties for URDF links that the bag's TF does not publish, keyframed from JointState forward
 kinematics. They are named like the TF empties (tf_<link>) and parented to their URDF parent, so a robot model or any
 other attachment finds them the same way."""

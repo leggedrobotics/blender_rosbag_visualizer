@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Decodes Marker / MarkerArray topics and caches the scene state after each message as a .npz, keyed by Blender
 frame - same approach as grid_map_cache.py. A marker stays until it is replaced (same ns + id), deleted, cleared by
 DELETEALL, or its lifetime has run out at the next message."""

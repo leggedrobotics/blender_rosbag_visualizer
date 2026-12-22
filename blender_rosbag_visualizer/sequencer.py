@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Synced streams in the Video Sequencer: a separate "<bag> Streams" scene whose sequencer holds the imported 3D
 scene (seen through its active camera) and one image strip per camera topic, every strip on the bag's shared time
 alignment, so rendering that scene writes a video of all streams in sync. The compositor applies to it as usual.

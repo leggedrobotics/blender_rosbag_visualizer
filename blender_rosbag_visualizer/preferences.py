@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Addon preferences: a one-click 'Install Dependencies' button.
 
 `rosbags` is pure-python but not bundled with Blender, so it's pip-installed into a

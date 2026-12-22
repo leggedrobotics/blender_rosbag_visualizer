@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """Hand-rolled grid_map_msgs/GridMap -> numpy decoding (no bpy import - see
 pointcloud2_decode.py for the same split rationale). `grid_map_msgs` (ETH/ANYbotics'
 `grid_map` ROS package - the standard elevation-map message in legged-robotics work)

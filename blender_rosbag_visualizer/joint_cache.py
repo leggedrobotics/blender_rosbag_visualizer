@@ -1,3 +1,5 @@
+# Copyright (c) 2026 ETH Zurich, Maximum Wilder-Smith
+# SPDX-License-Identifier: MIT
 """sensor_msgs/JointState + a URDF -> a joint skeleton drawn as markers, and each link's pose relative to its URDF parent per
 frame (numpy, no bpy). The skeleton is in the URDF's root link frame; the per-link poses can drive TF-style empties for
 links the bag's TF does not publish."""
