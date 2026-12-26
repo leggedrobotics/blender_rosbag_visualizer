@@ -13,11 +13,12 @@ from pathlib import Path
 import bpy
 from bpy_extras.io_utils import ImportHelper
 
-from . import (grid_map_cache, image_planes, import_grid_map, import_images, import_joint_fk, import_markers, import_occupancy,
+from . import (grid_map_cache, image_planes, gaussian_splat_cache, import_gaussian_splats, import_grid_map, import_images, import_joint_fk, import_markers, import_occupancy,
                import_point_clouds, import_robot, joint_cache, occupancy_cache, range_cache, signal_cache, trails, urdf_fk,
                marker_cache,
                materials, point_cloud_cache)
 from .bag_reader import BagReader
+from .gaussian_splat_decode import is_splat_cloud
 from .properties import DEFAULT_OFF, RosbagTopicEntry, default_kind_for
 from .tf_tree import TFTree
 from .time_alignment import TimeAlignment
@@ -29,7 +30,8 @@ logger = logging.getLogger(__name__)
 def _scan_topics(operator: "IMPORT_OT_rosbag", bag_path: Path) -> None:
     operator.topics.clear()
     try:
-        topics = BagReader(bag_path).topics()
+        reader = BagReader(bag_path)
+        topics = reader.topics()
     except Exception as e:
         logger.warning("Could not scan topics from %s: %s", bag_path, e)
         return
@@ -40,6 +42,14 @@ def _scan_topics(operator: "IMPORT_OT_rosbag", bag_path: Path) -> None:
         entry.count = info.count
         entry.kind = default_kind_for(info.msgtype, info.name)
         entry.selected = entry.kind != "SKIP" and info.msgtype not in DEFAULT_OFF
+        if operator.detect_splats and entry.kind == "POINTCLOUD" and _carries_splats(reader, name):
+            entry.kind = "SPLAT"
+
+
+def _carries_splats(reader: BagReader, topic: str) -> bool:
+    """True when the first message of a PointCloud2 topic has Gaussian splat fields (a cheap peek, not a full read)."""
+    msg = reader.first_message(topic)
+    return msg is not None and is_splat_cloud(f.name for f in msg.fields)
 
 
 def _on_filepath_update(operator: "IMPORT_OT_rosbag", context: bpy.types.Context) -> None:
@@ -144,6 +154,28 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
         name="URDF", subtype="FILE_PATH", default="",
         description="URDF for Joint States topics (default: the bag's /robot_description topic)",
     )
+    show_advanced: bpy.props.BoolProperty(name="Advanced", default=False, description="Show niche import options")
+    detect_splats: bpy.props.BoolProperty(
+        name="Detect Gaussian Splats", default=False, update=_on_filepath_update,
+        description="Look inside PointCloud2 topics and import the ones that hold 3D Gaussian splats (x y z, scale_0-2, "
+                    "rot_0-3, opacity, f_dc_0-2) as splats instead of plain points. Reads each topic's first message",
+    )
+    splat_ellipsoids: bpy.props.BoolProperty(
+        name="Splats as Ellipsoids", default=True,
+        description="Draw every splat as a stretched, rotated ellipsoid (off: a plain point of the average size, much lighter)",
+    )
+    splat_stride: bpy.props.IntProperty(
+        name="Splat Stride", default=5, min=1,
+        description="Import every Nth splat message (maps can be a million splats per message)",
+    )
+    splat_max: bpy.props.IntProperty(
+        name="Max Splats/Message", default=200000, min=0,
+        description="Thin each splat message to roughly this many splats (0 = all). The same splats stay in a growing map",
+    )
+    splat_min_opacity: bpy.props.FloatProperty(
+        name="Min Splat Opacity", default=0.05, min=0.0, max=1.0,
+        description="Drop splats more transparent than this when importing",
+    )
     topic_filter: bpy.props.StringProperty(
         name="Topics", default="", options={"HIDDEN"},
         description="Comma-separated topic names to import instead of the checklist (for scripts)",
@@ -164,6 +196,17 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
         col.prop(self, "grid_map_stride")
         col.prop(self, "robot_model")
         col.prop(self, "urdf_file")
+
+        layout.prop(self, "show_advanced", icon="TRIA_DOWN" if self.show_advanced else "TRIA_RIGHT", emboss=False)
+        if self.show_advanced:
+            box = layout.box()
+            box.label(text="Gaussian splats (PointCloud2)")
+            box.prop(self, "detect_splats")
+            col = box.column(align=True)
+            col.prop(self, "splat_ellipsoids")
+            col.prop(self, "splat_stride")
+            col.prop(self, "splat_max")
+            col.prop(self, "splat_min_opacity")
 
         layout.label(text="Topics:")
         if not self.topics:
@@ -251,6 +294,18 @@ class IMPORT_OT_rosbag(bpy.types.Operator, ImportHelper):
                     topic.name, cache, empties, collection, point_cloud_material,
                 )
                 self.report({"INFO"}, f"{topic.name}: {len(cache.frame_to_path)} point cloud scans (animated)")
+            elif topic.kind == "SPLAT":
+                cache_dir = frames_dir / f"{topic.name.strip('/').replace('/', '_')}_cache"
+                try:
+                    cache = gaussian_splat_cache.cache_splat_topic(
+                        reader, topic.name, cache_dir, align, max_splats=self.splat_max,
+                        min_opacity=self.splat_min_opacity, stride=self.splat_stride)
+                except ValueError as e:
+                    self.report({"WARNING"}, str(e))
+                    continue
+                cache.frame_id = _resolve_frame(cache.frame_id, empties, tf_roots)
+                import_gaussian_splats.create_animated_splats(topic.name, cache, empties, collection, self.splat_ellipsoids)
+                self.report({"INFO"}, f"{topic.name}: {len(cache.frame_to_path)} splat messages, up to {max(cache.splat_counts)} splats (animated)")
             elif topic.kind == "GRIDMAP":
                 cache_dir = frames_dir / f"{topic.name.strip('/').replace('/', '_')}_cache"
                 cache = grid_map_cache.cache_grid_map_topic(

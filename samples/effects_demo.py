@@ -4,7 +4,7 @@
 installed and enabled:
     blender --python samples/effects_demo.py -- RADAR_PULSE            # opens the scene in the GUI, press Space to play
     blender -b --python samples/effects_demo.py -- RIPPLE --save ripple.blend
-Effects: RADAR_PULSE, RIPPLE, RADAR_SWEEP, VOXELS (on the lidar) and CONTOURS (on the elevation map).
+Effects: RADAR_PULSE, RIPPLE, RADAR_SWEEP, VOXELS, HEIGHT_SCAN, BURST (on the lidar) and CONTOURS (on the elevation map).
 The same effects work on your own data: select an imported point cloud or grid map object and run the operator
 `rosbag.add_effect` (F3 search: "Add Effect"), or call it from a script with `kind="RADAR_PULSE"` etc."""
 import math
@@ -17,7 +17,7 @@ from mathutils import Vector
 
 HERE = Path(__file__).parent
 BAG = HERE / "demo" / "demo.mcap"
-EFFECTS = ("RADAR_PULSE", "RIPPLE", "RADAR_SWEEP", "VOXELS", "CONTOURS")
+EFFECTS = ("RADAR_PULSE", "RIPPLE", "RADAR_SWEEP", "VOXELS", "CONTOURS", "HEIGHT_SCAN", "BURST")
 
 
 def _args() -> tuple[str, str | None]:

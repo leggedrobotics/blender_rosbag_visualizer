@@ -18,6 +18,7 @@ TOPIC_KIND_ITEMS = [
     ("SIGNAL", "Pose / Vector", "Poses, points, twists, wrenches, IMU and camera frustums as arrows, triads and trails"),
     ("OCCUPANCY", "Occupancy Grid", "Draw a map or costmap as an animated textured plane"),
     ("JOINTS", "Joint States", "Draw a URDF joint skeleton from JointState and drive links the TF does not publish"),
+    ("SPLAT", "Gaussian Splats", "Advanced: draw 3D Gaussian splats stored as PointCloud2 as ellipsoids or points"),
     ("IMAGE", "Image Sequence", "Import as a Blender image sequence"),
     ("SKIP", "Skip", "Do not import this topic"),
 ]

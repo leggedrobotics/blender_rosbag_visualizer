@@ -35,6 +35,7 @@ as one animated scene, with Geometry Nodes effects, camera looks and robot model
 | `sensor_msgs/PointCloud2` | one point cloud per topic, colored by any per-point field (auto color range, Turbo ramp), crossfaded between scans |
 | `sensor_msgs/Image`, `CompressedImage` | image sequence on a plane in front of the camera frame (shows in renders) |
 | `grid_map_msgs/GridMap` | animated heightfield mesh, colored by elevation or a packed color layer |
+| `sensor_msgs/PointCloud2` with Gaussian splat fields (advanced, off by default) | 3D Gaussian splats (`scale_0-2`, `rot_0-3`, `opacity`, `f_dc_0-2`) drawn as ellipsoids or points; see below |
 | `sensor_msgs/LaserScan`, depth `Image` | animated point cloud (depth images need a `camera_info` beside them), so every point cloud effect works on them |
 | `nav_msgs/Odometry`, `Path`, `geometry_msgs/PoseArray` | glowing trail that grows with the timeline |
 | `geometry_msgs/PoseStamped`, `PoseWithCovarianceStamped`, `PointStamped` | axis triad (or ball) with a 6 s trail, plus a 2-sigma ellipsoid for covariances |
@@ -59,9 +60,23 @@ The zips bundle `rosbags` for Blender's Python 3.11 and 3.13; build them yoursel
 Pick a bag, tick the topics (IMU and CameraInfo topics are listed but not ticked, since bags often have several) to import and override "Import As" per row if needed. The stride and `Max Points/Scan` options keep
 large bags tractable. A progress bar in the status bar shows the import while Blender is busy. Point cloud color source, range and point size are inputs of the "ROSBag Crossfade" modifier.
 
-- **Effects:** Geometry Nodes looks for a point cloud or grid map (radar pulse, ripples, radar sweep, voxels, contour lines) live in
+- **Gaussian splats (advanced):** some bags carry 3D Gaussian splats as `PointCloud2` (one float per field: `x y z`, log
+  `scale_0-2`, a quaternion `rot_0-3`, a logit `opacity` and SH0 color `f_dc_0-2`). Open *Advanced* in the import dialog and tick
+  *Detect Gaussian Splats* (or set a topic's kind to *Gaussian Splats* by hand). Maps can hold a million splats per message, so the
+  importer imports every 5th message (*Splat Stride*), keeps up to 200,000 splats per message (*Max Splats/Message*, thinned by
+  index so a growing map keeps the same ones) and drops splats under 5% opacity. Blender has no splat renderer: each splat is drawn
+  as an icosphere stretched by its scales, rotated and colored like the Gaussian (or, with *Splats as Ellipsoids* off, as a plain
+  point). The "ROSBag Gaussian Splats" modifier has *Size*, *Opacity*, *Opacity Cutoff*, *Max Scale* (hides the huge background
+  Gaussians trained splats carry) and the ellipsoid/point switch. Only the base color is kept (no view-dependent SH shading).
+  Two effects work on splats: *Splat Snap* (the map crumbles to dust and blows away, then drifts back) and *Splat Materialize* (splats
+  grow and fade in from a center point).
+
+  | Splats | Splat Snap | Splat Materialize |
+  |---|---|---|
+  | ![Gaussian splats](docs/splats.gif) | ![Splat Snap](docs/splat_snap.gif) | ![Splat Materialize](docs/splat_materialize.gif) |
+- **Effects:** Geometry Nodes looks for a point cloud or grid map (radar pulse, ripples, radar sweep, voxels, contour lines, height scan, burst, and the two splat effects above) live in
   [`samples/`](samples), not in the UI. `blender --python samples/effects_demo.py -- RADAR_PULSE` builds a ready-to-play scene from a
-  small synthetic bag (see the file header for all five). On your own data, select an imported point cloud or grid map and run the
+  small synthetic bag (see the file header for all seven). On your own data, select an imported point cloud or grid map and run the
   operator `rosbag.add_effect` (F3 search: Add Effect), or call `bpy.ops.rosbag.add_effect(kind="RADAR_PULSE")` from a script.
 - **Camera looks:** F3 search finds *Color Points From Camera*, *Camera Frustum*, *Scanlines Look* and *Motion Trail*: they color a
   point cloud from a camera feed, draw the camera frustum, give a feed a scanline look, and add a trail behind any TF frame.

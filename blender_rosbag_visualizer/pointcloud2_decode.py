@@ -32,7 +32,7 @@ class DecodedPointCloud:
     extra_fields: dict[str, np.ndarray] = dataclass_field(default_factory=dict)  # (N,) each
 
 
-def _structured_dtype(msg) -> np.dtype:
+def structured_dtype(msg) -> np.dtype:
     fields = {}
     for f in msg.fields:
         np_type = _DATATYPE_TO_NUMPY[f.datatype]
@@ -71,7 +71,7 @@ def decode_pointcloud2(msg, max_points: int | None = None) -> DecodedPointCloud:
     `max_points`, if given, uniformly strides the cloud down to roughly that many
     points (decimation for import performance).
     """
-    dtype = _structured_dtype(msg)
+    dtype = structured_dtype(msg)
     raw = np.frombuffer(bytes(msg.data), dtype=dtype, count=msg.width * msg.height)
 
     field_names = {f.name for f in msg.fields}
