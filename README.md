@@ -64,16 +64,16 @@ large bags tractable. A progress bar in the status bar shows the import while Bl
   `scale_0-2`, a quaternion `rot_0-3`, a logit `opacity` and SH0 color `f_dc_0-2`). Open *Advanced* in the import dialog and tick
   *Detect Gaussian Splats* (or set a topic's kind to *Gaussian Splats* by hand). Maps can hold a million splats per message, so the
   importer imports every 5th message (*Splat Stride*), keeps up to 200,000 splats per message (*Max Splats/Message*, thinned by
-  index so a growing map keeps the same ones) and drops splats under 5% opacity. Blender has no splat renderer: each splat is drawn
-  as an icosphere stretched by its scales, rotated and colored like the Gaussian (or, with *Splats as Ellipsoids* off, as a plain
-  point). The "ROSBag Gaussian Splats" modifier has *Size*, *Opacity*, *Opacity Cutoff*, *Max Scale* (hides the huge background
-  Gaussians trained splats carry) and the ellipsoid/point switch. Only the base color is kept (no view-dependent SH shading).
-  Two effects work on splats: *Splat Snap* (the map crumbles to dust and blows away, then drifts back) and *Splat Materialize* (splats
-  grow and fade in from a center point).
+  index so a growing map keeps the same ones) and drops splats under 5% opacity. On Blender 5.3 or newer the map becomes a native Gaussian splat cloud, drawn by Blender's own splat renderer
+  (EEVEE, Cycles, viewport); older versions draw each splat as an icosphere stretched by its scales (or, with *Splats as Ellipsoids* off,
+  as a plain point). The "ROSBag Gaussian Splats" modifier has *Native*, *Size*, *Opacity*, *Opacity Cutoff*, *Max Scale* (hides the huge
+  background Gaussians trained splats carry) and the ellipsoid/point switch. Only the base color is kept (no view-dependent SH shading).
+  Two effects work on splats: *Splat Dissolve* (the map crumbles to dust and blows away, then drifts back) and *Splat Materialize* (splats
+  grow in from a center point).
 
-  | Splats | Splat Snap | Splat Materialize |
-  |---|---|---|
-  | ![Gaussian splats](docs/splats.gif) | ![Splat Snap](docs/splat_snap.gif) | ![Splat Materialize](docs/splat_materialize.gif) |
+  | Splat Dissolve | Splat Materialize |
+  |---|---|
+  | ![Splat Dissolve](docs/splat_dissolve.gif) | ![Splat Materialize](docs/splat_materialize.gif) |
 - **Effects:** Geometry Nodes looks for a point cloud or grid map (radar pulse, ripples, radar sweep, voxels, contour lines, height scan, burst, and the two splat effects above) live in
   [`samples/`](samples), not in the UI. `blender --python samples/effects_demo.py -- RADAR_PULSE` builds a ready-to-play scene from a
   small synthetic bag (see the file header for all seven). On your own data, select an imported point cloud or grid map and run the

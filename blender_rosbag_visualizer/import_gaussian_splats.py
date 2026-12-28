@@ -13,6 +13,7 @@ import numpy as np
 from . import gaussian_splat_nodes, persist
 from .frame_bracket import bracket
 from .gaussian_splat_cache import CachedSplatTopic
+from .gaussian_splat_decode import SH_C0
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +34,16 @@ def _apply(pc_data: bpy.types.PointCloud, path: Path) -> None:
     _set_attr(pc_data, "_splat_scale", "FLOAT_VECTOR", "vector", scale)
     _set_attr(pc_data, "_splat_euler", "FLOAT_VECTOR", "vector", euler)
     _set_attr(pc_data, "Color", "FLOAT_COLOR", "color", rgba.astype(np.float32) / 255.0)
+    _set_attr(pc_data, "_splat_fade", "FLOAT", "value", np.ones(len(xyz)))
+    if gaussian_splat_nodes.native_supported():
+        # Blender's splat renderer reads the raw SH0 color, not a display color
+        base = np.concatenate([(rgba[:, :3] / 255.0 - 0.5) / SH_C0, rgba[:, 3:] / 255.0], axis=1)
+        _set_attr(pc_data, "radiance:base", "FLOAT4", "vector", base)
+        # the modifier fills these in; the cloud's type (set above) is what makes Blender render it as splats
+        pc_data.type = "GAUSSIAN_SPLAT"
+        _set_attr(pc_data, "scale", "FLOAT_VECTOR", "vector", scale)
+        if "rotation" not in pc_data.attributes:
+            pc_data.attributes.new("rotation", "QUATERNION", "POINT")
     pc_data.update_tag()
 
 

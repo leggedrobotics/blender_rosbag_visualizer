@@ -2,16 +2,20 @@
 # SPDX-License-Identifier: MIT
 """Geometry Nodes modifier that draws imported Gaussian splats, and its materials.
 
-Blender has no splat renderer, so each Gaussian is drawn as a small shape the render engines already understand:
+Blender 5.3+ renders Gaussian splats natively (Workbench, EEVEE and Cycles) from point attributes named "scale", "rotation"
+and "radiance:base"; on those versions the modifier ends by writing them (Native, default), so the real splat renderer
+draws the cloud. Older versions have no splat renderer, so each Gaussian is drawn as a small shape the render engines
+already understand:
 
-- Ellipsoids (default): one icosphere per splat, stretched by the splat's three scales, turned by its rotation and
+- Ellipsoids: one icosphere per splat, stretched by the splat's three scales, turned by its rotation and
   colored and made see-through by its color and opacity. Closest to what the splats mean, but one mesh per splat.
 - Points: a plain Blender point (a sphere) of the average size. Far lighter for the viewport, and fine for a preview.
 
 The importer stores the per-splat data as point attributes: "Color" (RGB plus opacity as alpha), "_splat_scale" and
 "_splat_euler". Inputs: Size (how many standard deviations the drawn shape reaches), Opacity (a multiplier on every
 splat's alpha), Opacity Cutoff (hides fainter splats), Max Scale (hides splats wider than this many metres, 0 = off: the huge
-background Gaussians trained splats often carry) and Ellipsoids (the switch above).
+background Gaussians trained splats often carry), Native (use Blender's splat renderer where it exists) and Ellipsoids
+(the fallback's switch above).
 """
 import bpy
 
@@ -47,10 +51,30 @@ def _ensure_material(name: str, attribute_type: str) -> bpy.types.Material:
     return mat
 
 
+def native_supported() -> bool:
+    """True when this Blender renders splats itself (5.3+): its attribute types include the 4-float one splats use."""
+    return "FLOAT4" in bpy.types.GeometryNodeStoreNamedAttribute.bl_rna.properties["data_type"].enum_items.keys()
+
+
+def _native_branch(b: _Builder, shown, raw_scale, euler_attr, size, opacity):
+    """Writes "scale" and "rotation" for Blender's own splat renderer (the importer writes "radiance:base", the SH0 color + opacity).
+
+    Geometry Nodes cannot write the fourth float of that attribute, so a fade (the effects' alpha factor, the Opacity input)
+    shrinks the splat instead of making it see-through."""
+    tree = b.tree
+    fade = b.math("MULTIPLY", b.attr("_splat_fade", "FLOAT"), opacity, clamp=True)
+    scale = b.vector("SCALE", raw_scale, b.math("MULTIPLY", b.math("DIVIDE", size, 2.0), b.math("SQRT", fade)))
+    geo = b.store("scale", shown, scale, "FLOAT_VECTOR")
+    euler = b.node("FunctionNodeEulerToRotation")
+    tree.links.new(euler_attr, euler.inputs[0])
+    return b.store("rotation", geo, euler.outputs[0], "QUATERNION")
+
+
 def _build_node_group() -> bpy.types.GeometryNodeTree:
     tree = bpy.data.node_groups.new(NODE_GROUP_NAME, "GeometryNodeTree")
     tree.interface.new_socket(name="Geometry", in_out="INPUT", socket_type="NodeSocketGeometry")
     tree.interface.new_socket(name="Geometry", in_out="OUTPUT", socket_type="NodeSocketGeometry")
+    _new_input(tree, "Native", "NodeSocketBool", default=True)
     _new_input(tree, "Ellipsoids", "NodeSocketBool", default=True)
     _new_input(tree, "Size", "NodeSocketFloat", default=2.0, min_value=0.0)
     _new_input(tree, "Opacity", "NodeSocketFloat", default=1.0, min_value=0.0, max_value=1.0)
@@ -106,7 +130,15 @@ def _build_node_group() -> bpy.types.GeometryNodeTree:
     tree.links.new(gi.outputs["Ellipsoids"], switch.inputs["Switch"])
     tree.links.new(point_mat.outputs["Geometry"], switch.inputs["False"])
     tree.links.new(ellipsoid_mat.outputs["Geometry"], switch.inputs["True"])
-    tree.links.new(switch.outputs[0], go.inputs["Geometry"])
+    fallback = switch.outputs[0]
+    if native_supported():
+        native = _native_branch(b, shown, raw, b.attr("_splat_euler", "FLOAT_VECTOR"), gi.outputs["Size"], gi.outputs["Opacity"])
+        choose = b.node("GeometryNodeSwitch", input_type="GEOMETRY")
+        tree.links.new(gi.outputs["Native"], choose.inputs["Switch"])
+        tree.links.new(fallback, choose.inputs["False"])
+        tree.links.new(native, choose.inputs["True"])
+        fallback = choose.outputs[0]
+    tree.links.new(fallback, go.inputs["Geometry"])
     return tree
 
 

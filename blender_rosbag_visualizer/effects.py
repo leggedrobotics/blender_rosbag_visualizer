@@ -13,7 +13,7 @@ cloud), read and write the shared "Color" attribute, and expose their settings a
 - Contour Lines: height lines drawn over the color, for elevation maps and terrain.
 - Height Scan: a glowing plane rises through the scene and builds it layer by layer, then holds the finished view.
 - Burst: the points scatter outward and fall back together again, on a loop.
-- Splat Snap: Gaussian splats crumble to dust and blow away in a wave, then drift back (a "Thanos snap").
+- Splat Dissolve: Gaussian splats crumble to dust and blow away in a wave, then drift back (a "Thanos snap").
 - Splat Materialize: Gaussian splats grow and fade in from a center point with a bright leading edge.
 The two splat effects edit the splats' "Color" alpha and "_splat_scale", so they sit before the splat modifier in the stack.
 """
@@ -30,10 +30,10 @@ EFFECTS = {
     "CONTOURS": "Contour Lines",
     "HEIGHT_SCAN": "Height Scan",
     "BURST": "Burst",
-    "SPLAT_SNAP": "Splat Snap",
+    "SPLAT_DISSOLVE": "Splat Dissolve",
     "SPLAT_MATERIALIZE": "Splat Materialize",
 }
-SPLAT_EFFECTS = ("SPLAT_SNAP", "SPLAT_MATERIALIZE")
+SPLAT_EFFECTS = ("SPLAT_DISSOLVE", "SPLAT_MATERIALIZE")
 _PREFIX = "ROSBag Effect: "
 
 
@@ -134,6 +134,14 @@ class _Builder:
             self.links.new(split.outputs[name], join.inputs[name])
         self.links.new(self.math("MULTIPLY", split.outputs["Alpha"], alpha_factor), join.inputs["Alpha"])
         return self.store_color(geometry, join.outputs[0])
+
+    def store(self, name, geometry, value, data_type):
+        """Stores `value` as the point attribute `name` of the given type."""
+        node = self.node("GeometryNodeStoreNamedAttribute", data_type=data_type, domain="POINT")
+        node.inputs["Name"].default_value = name
+        self.links.new(geometry, node.inputs["Geometry"])
+        self.links.new(value, node.inputs["Value"])
+        return node.outputs["Geometry"]
 
     def store_color(self, geometry, color):
         node = self.node("GeometryNodeStoreNamedAttribute", data_type="FLOAT_COLOR", domain="POINT")
@@ -312,16 +320,17 @@ def _build_burst():
     return tree
 
 
-def _build_splat_snap():
-    tree, b, gi, go = _new_tree("SPLAT_SNAP")
+def _build_splat_dissolve():
+    tree, b, gi, go = _new_tree("SPLAT_DISSOLVE")
     p = _inputs(tree, gi, [("Period", "NodeSocketFloat", 8.0, 0.5), ("Hold", "NodeSocketFloat", 0.4, 0.0),
                            ("Wind", "NodeSocketVector", (1.0, 0.35, 0.7), None), ("Distance", "NodeSocketFloat", 5.0, 0.0),
                            ("Turbulence", "NodeSocketFloat", 2.0, 0.0), ("Sweep Start", "NodeSocketFloat", -15.0, None),
-                           ("Sweep Length", "NodeSocketFloat", 30.0, 0.1), ("Stagger", "NodeSocketFloat", 0.8, 0.0)])
+                           ("Sweep Length", "NodeSocketFloat", 30.0, 0.1), ("Stagger", "NodeSocketFloat", 0.8, 0.0),
+                           ("Sweep Direction", "NodeSocketVector", (1.0, 0.35, 0.7), None)])
     t, pos, _dist, _color = _shared(b, gi)
     triangle = b.math("SUBTRACT", 1.0, b.math("ABSOLUTE", b.math("SUBTRACT", b.math("MULTIPLY", b.math("FRACT", b.math("DIVIDE", t, p["Period"])), 2.0), 1.0)))
     progress = b.math("MINIMUM", b.math("MULTIPLY", triangle, b.math("ADD", 1.0, p["Hold"])), 1.0)  # up, hold gone, back down
-    along = b.vector("DOT_PRODUCT", pos, b.vector("NORMALIZE", p["Wind"]))
+    along = b.vector("DOT_PRODUCT", pos, b.vector("NORMALIZE", p["Sweep Direction"]))  # where the wave starts; the wind only pushes
     front = b.math("MULTIPLY", b.math("DIVIDE", b.math("SUBTRACT", along, p["Sweep Start"]), p["Sweep Length"]), 1.0, clamp=True)
     delay = b.math("ADD", b.math("MULTIPLY", b.math("MULTIPLY", front, 0.6), b.math("MINIMUM", p["Stagger"], 1.0)),
                    b.math("MULTIPLY", b.random_float(11), 0.1))
@@ -356,7 +365,7 @@ def _build_splat_materialize():
 
 _BUILDERS = {"RADAR_PULSE": _build_radar_pulse, "RIPPLE": _build_ripple, "RADAR_SWEEP": _build_radar_sweep,
              "VOXELS": _build_voxels, "CONTOURS": _build_contours, "HEIGHT_SCAN": _build_height_scan,
-             "BURST": _build_burst, "SPLAT_SNAP": _build_splat_snap, "SPLAT_MATERIALIZE": _build_splat_materialize}
+             "BURST": _build_burst, "SPLAT_DISSOLVE": _build_splat_dissolve, "SPLAT_MATERIALIZE": _build_splat_materialize}
 
 
 def add_effect(obj: bpy.types.Object, kind: str) -> bpy.types.NodesModifier:
